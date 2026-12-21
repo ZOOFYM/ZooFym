@@ -1,0 +1,327 @@
+/* PREVIEW backend: same functions as api-live.js, but everything stays in this browser. */
+(function () {
+  const Z = window.Zoo;
+  const C = window.ZOO_CONTENT;
+  const KEY = "zoo-demo-v3", SESSION = "zoo-demo-user";
+  const memory = {};
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return memory[k] ?? null; } },
+    set(k, v) {
+      try { localStorage.setItem(k, v); }
+      catch (e) {
+        if (e.name === "QuotaExceededError") throw new Error("The preview is full. Reset the sample data, or use the live site.");
+        memory[k] = v;
+      }
+    },
+    del(k) { try { localStorage.removeItem(k); } catch { delete memory[k]; } }
+  };
+  const uid = () => "id-" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const now = () => new Date().toISOString();
+  const fail = (m) => { throw new Error(m); };
+  const newPassword = () => Array.from(crypto.getRandomValues(new Uint8Array(10)),
+    (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+  /* The starting logins arrive as hashes (preview-logins.js). Passwords changed or created here
+     exist only in this browser, so they are kept as they are. */
+  const PRESET = window.ZOO_PREVIEW_LOGINS || { iterations: 0, accounts: [] };
+  const hide = ({ password, salt, hash, ...u }) => u;
+  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  async function scramble(password, salt) {
+    if (!crypto.subtle) fail("Open the site over https, or straight from your computer, to sign in.");
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: bytes(salt), iterations: PRESET.iterations }, key, 256);
+    return btoa(String.fromCharCode(...new Uint8Array(bits)));
+  }
+  const matches = async (u, password) =>
+    u.password ? u.password === password : Boolean(u.hash) && (await scramble(password, u.salt)) === u.hash;
+
+  const SAMPLE_QUIZZES = {
+    "cell-histology": { title: "Sample quiz: the cell and basic tissues", questions: [
+      ["Which organelle is the main site of ATP production by oxidative phosphorylation?", ["Golgi apparatus", "Mitochondrion", "Lysosome", "Ribosome"], 1, "The electron transport chain sits on the inner mitochondrial membrane."],
+      ["In routine H&E staining, what does haematoxylin mainly colour?", ["Nuclei", "Collagen fibres", "Fat droplets", "Cytoplasm"], 0, "Haematoxylin (as a dye–metal complex) stains nuclear chromatin blue-purple."],
+      ["Which epithelium lines the alveoli of the lungs?", ["Stratified squamous", "Simple cuboidal", "Simple squamous", "Transitional"], 2, "A single layer of flat cells keeps the diffusion distance short."],
+      ["Which cell produces the collagen fibres of connective tissue proper?", ["Macrophage", "Mast cell", "Adipocyte", "Fibroblast"], 3, "Fibroblasts secrete the fibres and ground substance."]] },
+    "invertebrates-1": { title: "Sample quiz: body plans", questions: [
+      ["Choanocytes (collar cells) are characteristic of which phylum?", ["Cnidaria", "Porifera", "Annelida", "Nematoda"], 1, "Choanocytes drive water through the sponge and trap food."],
+      ["What do cnidarians use to capture prey?", ["Radula", "Cnidocytes", "Flame cells", "Parapodia"], 1, "Cnidocytes discharge stinging organelles called nematocysts."],
+      ["Flatworms (Platyhelminthes) are described as:", ["Coelomate", "Pseudocoelomate", "Acoelomate", "Segmented"], 2, "They have no body cavity between the gut and body wall."],
+      ["True body segmentation (metamerism) is a feature of:", ["Annelida", "Porifera", "Cnidaria", "Platyhelminthes"], 0, "Annelid bodies are built from repeated segments."]] },
+    "physiology": { title: "Sample quiz: nerve and blood", questions: [
+      ["The resting membrane potential of a typical neuron is about:", ["+30 mV", "0 mV", "−70 mV", "−200 mV"], 2, "It depends mainly on the potassium gradient and membrane permeability."],
+      ["Entry of which ion causes the rapid depolarisation of an action potential?", ["Potassium", "Sodium", "Chloride", "Magnesium"], 1, "Voltage-gated sodium channels open and Na⁺ flows in."],
+      ["Which hormone lowers the blood glucose level?", ["Glucagon", "Adrenaline", "Insulin", "Cortisol"], 2, "Insulin promotes glucose uptake and storage."],
+      ["In the nephron, where does filtration of the blood take place?", ["Loop of Henle", "Glomerulus", "Collecting duct", "Distal tubule"], 1, "Blood is filtered from the glomerulus into Bowman's capsule."]] }
+  };
+
+  function seed() {
+    const d = { users: [], courses: [], instructors: [], materials: [], quizzes: [], questions: [], attempts: [], timetable: [] };
+    const user = (id, full_name, role, status, extra) =>
+      d.users.push({ id, full_name, role, status, email: null, login_id: null, must_change: false, photo_path: null,
+        student_no: null, level: null, created_at: now(), ...extra });
+    user("demo-student", "Demo Student", "student", "approved", { login_id: "2026001", student_no: "2026001", level: 1 });
+    user("demo-s2", "Sample Student Two", "student", "approved", { login_id: "2026002", student_no: "2026002", level: 1 });
+    PRESET.accounts.forEach((a) =>
+      user("preset-" + a.id, a.name, a.role, "approved", { login_id: a.id, salt: a.salt, hash: a.hash, must_change: true }));
+    C.courses.forEach((c, i) => {
+      const id = "course-" + c.slug;
+      d.courses.push({ id, code: null, term: null, credit_hours: null, sort: i + 1, ...c, topics: [...c.topics] });
+      d.materials.push({ id: uid(), course_id: id, title: "Lecture 1: " + c.topics[0], kind: "lecture", storage_path: "sample", url: null, created_at: now() });
+      const s = SAMPLE_QUIZZES[c.slug];
+      if (!s) return;
+      const quiz = { id: "quiz-" + c.slug, course_id: id, title: s.title, duration_min: 10, opens_at: null, closes_at: null,
+        published: true, question_count: s.questions.length, total_points: s.questions.length, created_at: now() };
+      d.quizzes.push(quiz);
+      s.questions.forEach(([prompt, options, correct_index, explanation], n) =>
+        d.questions.push({ id: `${quiz.id}-q${n + 1}`, quiz_id: quiz.id, position: n + 1, prompt, options, points: 1, correct_index, explanation }));
+    });
+    const answers = { "quiz-cell-histology-q1": 1, "quiz-cell-histology-q2": 0, "quiz-cell-histology-q3": 1, "quiz-cell-histology-q4": 3 };
+    d.attempts.push({ id: uid(), quiz_id: "quiz-cell-histology", student_id: "demo-s2", started_at: now(), deadline: now(),
+      submitted_at: now(), answers, score: 3, max_score: 4 });
+    [[0, "09:00", "11:00", "Cell Biology and Histology", "lecture", "Hall A"],
+     [0, "11:00", "13:00", "Cell Biology and Histology", "lab", "Histology lab"],
+     [2, "10:00", "12:00", "Invertebrates I", "lecture", "Hall B"],
+     [3, "09:00", "11:00", "Physiology", "lecture", "Hall A"]].forEach(([day, start_time, end_time, course_title, kind, room]) =>
+      d.timetable.push({ id: uid(), level: 1, day, start_time, end_time, course_title, kind, room, lecturer: "" }));
+    return d;
+  }
+
+  Z.createApi = function () {
+    let db;
+    try { db = JSON.parse(store.get(KEY)); } catch { db = null; }
+    if (!db) { db = seed(); store.set(KEY, JSON.stringify(db)); }
+    const files = {};
+    const save = () => store.set(KEY, JSON.stringify(db));
+    const copy = (v) => JSON.parse(JSON.stringify(v));
+    const user = () => db.users.find((u) => u.id === store.get(SESSION)) || null;
+    const need = () => { const u = user(); if (!u || u.status !== "approved") fail("Please sign in."); return u; };
+    const isAdmin = (u) => u && u.status === "approved" && u.role === "admin";
+    const manages = (courseId, u = user()) =>
+      isAdmin(u) || Boolean(u && u.status === "approved" && u.role === "instructor" &&
+        db.instructors.some((i) => i.course_id === courseId && i.instructor_id === u.id));
+    const needManage = (courseId) => manages(courseId) || fail("You do not manage this course.");
+    const needAdmin = () => isAdmin(user()) || fail("Only the admin can do this.");
+    const quizById = (id) => db.quizzes.find((q) => q.id === id) || fail("Quiz not found.");
+    const questionsOf = (id) => db.questions.filter((q) => q.quiz_id === id).sort((a, b) => a.position - b.position);
+
+    function grade(a) {
+      if (a.submitted_at) return;
+      const qs = questionsOf(a.quiz_id);
+      a.score = qs.reduce((s, q) => s + (String(a.answers[q.id]) === String(q.correct_index) ? q.points : 0), 0);
+      a.max_score = qs.reduce((s, q) => s + q.points, 0);
+      a.submitted_at = new Date(Math.min(Date.now(), Date.parse(a.deadline))).toISOString();
+    }
+
+    return {
+      mode: "demo",
+      reset() { store.del(KEY); store.del(SESSION); },
+
+      async me() { const u = user(); return u ? hide(copy(u)) : null; },
+      async signInAsSample() { store.set(SESSION, "demo-student"); },
+      async signIn(loginId, password) {
+        const id = Z.normalizeId(loginId);
+        const u = db.users.find((x) => x.login_id === id);
+        if (!u || !(await matches(u, password))) fail("The login ID or password is not correct.");
+        store.set(SESSION, u.id);
+      },
+      async signOut() { store.del(SESSION); },
+      async updatePassword(password) {
+        const u = need();
+        if (await matches(u, password)) fail("Choose a password different from the old one.");
+        Object.assign(u, { password, must_change: false });
+        delete u.salt; delete u.hash; save();
+      },
+      async createLogins(list) {
+        needAdmin();
+        const made = [];
+        for (const x of list) {
+          const login_id = Z.normalizeId(x.login_id);
+          if (!Z.validId(login_id)) fail(`Login ID "${x.login_id}" must be 2 to 40 English letters, digits, dots or dashes`);
+          if (db.users.some((u) => u.login_id === login_id)) continue;
+          const password = newPassword();
+          db.users.push({ id: uid(), login_id, password, must_change: true, email: null, photo_path: null, status: "approved",
+            full_name: x.full_name, role: x.role, student_no: x.student_no || null, level: x.level ? Number(x.level) : null, created_at: now() });
+          made.push({ login_id, full_name: x.full_name, password });
+        }
+        save();
+        return made;
+      },
+      async resetPassword(userId) {
+        needAdmin();
+        if (userId === user().id) fail("Change your own password under Account");
+        const u = db.users.find((x) => x.id === userId) || fail("Account not found");
+        Object.assign(u, { password: newPassword(), must_change: true });
+        delete u.salt; delete u.hash; save();
+        return u.password;
+      },
+
+      photoUrl(path) { return path || ""; },
+      async setMyPhoto(blob) {
+        const u = need();
+        if (u.role === "student") fail("Only teaching staff can add a photo");
+        u.photo_path = await Z.toDataUrl(blob); save();
+      },
+      async removeMyPhoto() { need().photo_path = null; save(); },
+      async staffPhotos() {
+        return Object.fromEntries(db.users.filter((u) => u.role !== "student" && u.status === "approved" && u.photo_path)
+          .map((u) => [u.login_id, u.photo_path]));
+      },
+
+      async uploadQuizImage(courseId, blob) { needManage(courseId); return Z.toDataUrl(blob); },
+      async removeQuizImages() {},
+      async quizImageUrl(path) { return path; },
+
+      async courses() { return copy([...db.courses].sort((a, b) => a.sort - b.sort)); },
+      async managedCourses() { return (await this.courses()).filter((c) => manages(c.id)); },
+      async saveCourse(c) {
+        needAdmin();
+        if (db.courses.some((x) => x.slug === c.slug && x.id !== c.id)) fail("Another course already uses this web address name.");
+        if (c.id) Object.assign(db.courses.find((x) => x.id === c.id), c);
+        else db.courses.push({ ...c, id: uid() });
+        save();
+      },
+      async deleteCourse(id) {
+        needAdmin();
+        const quizIds = db.quizzes.filter((q) => q.course_id === id).map((q) => q.id);
+        db.courses = db.courses.filter((c) => c.id !== id);
+        db.materials = db.materials.filter((m) => m.course_id !== id);
+        db.instructors = db.instructors.filter((i) => i.course_id !== id);
+        db.quizzes = db.quizzes.filter((q) => q.course_id !== id);
+        db.questions = db.questions.filter((q) => !quizIds.includes(q.quiz_id));
+        db.attempts = db.attempts.filter((a) => !quizIds.includes(a.quiz_id));
+        save();
+      },
+
+      async materials(courseId) {
+        const u = user();
+        if (!u || u.status !== "approved") return [];
+        return copy(db.materials.filter((m) => !courseId || m.course_id === courseId)).reverse();
+      },
+      async addMaterial({ course_id, title, kind, url, file }) {
+        needManage(course_id);
+        const m = { id: uid(), course_id, title, kind, url: file ? null : url, storage_path: file ? "local" : null, created_at: now() };
+        if (file) {
+          files[m.id] = file;
+          // keep a smaller copy of pictures so the preview still shows them after a reload
+          if (/^image\//.test(file.type)) m.storage_path = await Z.toDataUrl(await Z.resizeImage(file, { max: 1200 }));
+        }
+        db.materials.push(m); save();
+      },
+      async deleteMaterial(m) { needManage(m.course_id); db.materials = db.materials.filter((x) => x.id !== m.id); save(); },
+      async materialUrl(m) {
+        need();
+        if (m.url) return m.url;
+        if (/^data:image\//.test(m.storage_path)) return URL.createObjectURL(await (await fetch(m.storage_path)).blob());
+        const blob = files[m.id] || new Blob(
+          ["This is a placeholder in preview mode.\nUploaded files are stored once the site is connected to its database."],
+          { type: "text/plain" });
+        return URL.createObjectURL(blob);
+      },
+
+      async quizzes(courseId) {
+        const u = user();
+        if (!u || u.status !== "approved") return [];
+        return copy(db.quizzes.filter((q) => (!courseId || q.course_id === courseId) && (manages(q.course_id) || q.published)));
+      },
+      async quiz(id) { return (await this.quizzes()).find((q) => q.id === id) || null; },
+      async myAttempts() { const u = user(); return u ? copy(db.attempts.filter((a) => a.student_id === u.id)) : []; },
+      async startAttempt(quizId) {
+        const u = need();
+        if (u.role !== "student") fail("Only approved students can take quizzes");
+        let a = db.attempts.find((x) => x.quiz_id === quizId && x.student_id === u.id);
+        if (!a) {
+          const q = quizById(quizId), t = Date.now();
+          if (!q.published) fail("This quiz is not available");
+          if (q.opens_at && t < Date.parse(q.opens_at)) fail("This quiz has not opened yet");
+          if (q.closes_at && t >= Date.parse(q.closes_at)) fail("This quiz has closed");
+          const end = Math.min(t + q.duration_min * 60000, q.closes_at ? Date.parse(q.closes_at) : Infinity);
+          a = { id: uid(), quiz_id: quizId, student_id: u.id, started_at: now(), deadline: new Date(end).toISOString(),
+            submitted_at: null, answers: {}, score: null, max_score: null };
+          db.attempts.push(a); save();
+        }
+        return { attempt: copy(a), server_now: now() };
+      },
+      async questions(quizId) {
+        need();
+        return questionsOf(quizId).map(({ id, position, prompt, options, points, image_path }) =>
+          ({ id, position, prompt, options: [...options], points, image_path }));
+      },
+      async saveAnswers(attemptId, answers) {
+        const a = db.attempts.find((x) => x.id === attemptId && x.student_id === need().id);
+        if (a && !a.submitted_at && Date.now() <= Date.parse(a.deadline) + 30000) { a.answers = { ...answers }; save(); }
+      },
+      async submitAttempt(attemptId, answers) {
+        await this.saveAnswers(attemptId, answers);
+        const a = db.attempts.find((x) => x.id === attemptId && x.student_id === need().id) || fail("Attempt not found");
+        grade(a); save();
+        return copy(a);
+      },
+      async review(attemptId) {
+        const a = db.attempts.find((x) => x.id === attemptId && x.student_id === need().id);
+        if (!a || !a.submitted_at) return [];
+        const q = quizById(a.quiz_id);
+        if (q.closes_at && Date.now() < Date.parse(q.closes_at)) return [];
+        return questionsOf(a.quiz_id).map((x) => ({ question_id: x.id, correct_index: x.correct_index, explanation: x.explanation }));
+      },
+
+      async quizForEdit(id) {
+        const q = quizById(id); needManage(q.course_id);
+        return copy({ quiz: q, questions: questionsOf(id), locked: db.attempts.some((a) => a.quiz_id === id) });
+      },
+      async saveQuiz(p) {
+        needManage(p.course_id);
+        let q = p.id ? quizById(p.id) : null;
+        if (q) needManage(q.course_id);
+        if (q && p.questions && db.attempts.some((a) => a.quiz_id === q.id)) fail("Questions cannot change after students have started");
+        if (!q) { q = { id: uid(), created_at: now(), question_count: 0, total_points: 0 }; db.quizzes.push(q); }
+        const { questions, id, ...settings } = p;
+        Object.assign(q, settings);
+        if (questions) {
+          db.questions = db.questions.filter((x) => x.quiz_id !== q.id);
+          questions.forEach((x, i) => db.questions.push({ ...x, id: uid(), quiz_id: q.id, position: i + 1 }));
+          q.question_count = questions.length;
+          q.total_points = questions.reduce((s, x) => s + x.points, 0);
+        }
+        save();
+        return q.id;
+      },
+      async setPublished(id, published) { const q = quizById(id); needManage(q.course_id); q.published = published; save(); },
+      async deleteQuiz(id) {
+        needManage(quizById(id).course_id);
+        db.quizzes = db.quizzes.filter((q) => q.id !== id);
+        db.questions = db.questions.filter((q) => q.quiz_id !== id);
+        db.attempts = db.attempts.filter((a) => a.quiz_id !== id);
+        save();
+      },
+      async quizResults(quizId) {
+        needManage(quizById(quizId).course_id);
+        db.attempts.filter((a) => a.quiz_id === quizId && Date.now() > Date.parse(a.deadline) + 30000).forEach(grade);
+        save();
+        return db.attempts.filter((a) => a.quiz_id === quizId).map((a) => {
+          const s = db.users.find((u) => u.id === a.student_id) || {};
+          return { attempt_id: a.id, full_name: s.full_name, student_no: s.student_no, level: s.level,
+            started_at: a.started_at, submitted_at: a.submitted_at, score: a.score, max_score: a.max_score, answers: { ...a.answers } };
+        }).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+      },
+      async resetAttempt(attemptId) { need(); db.attempts = db.attempts.filter((a) => a.id !== attemptId); save(); },
+
+      async timetable() {
+        return copy([...db.timetable].sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time)));
+      },
+      async timetableAdd(rows) { needAdmin(); rows.forEach((r) => db.timetable.push({ ...r, id: uid() })); save(); },
+      async timetableDelete(id) { needAdmin(); db.timetable = db.timetable.filter((t) => t.id !== id); save(); },
+
+      async users() { needAdmin(); return copy([...db.users].reverse()).map(hide); },
+      async updateUser(id, changes) {
+        needAdmin();
+        if (id === user().id && ("role" in changes || "status" in changes)) fail("You cannot change your own role or status");
+        Object.assign(db.users.find((u) => u.id === id), changes); save();
+      },
+      async assignments() { return copy(db.instructors); },
+      async assign(course_id, instructor_id) { needAdmin(); db.instructors.push({ course_id, instructor_id }); save(); },
+      async unassign(course_id, instructor_id) {
+        needAdmin();
+        db.instructors = db.instructors.filter((i) => !(i.course_id === course_id && i.instructor_id === instructor_id));
+        save();
+      }
+    };
+  };
+})();

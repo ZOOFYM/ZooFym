@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Department of Zoology | Faculty of Science, Fayoum University</title>
+  <meta name="description" content="Department of Zoology, Faculty of Science, Fayoum University: courses, lectures, quizzes, timetable and academic staff.">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap">
+  <link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body data-page="home">
+  <header id="site-header"></header>
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <h1>Department of Zoology</h1>
+          <p class="hero-place">Faculty of Science, Fayoum University</p>
+          <p class="hero-lead" id="hero-lead"></p>
+          <div class="actions">
+            <a class="btn btn-primary" href="login.html">Student and staff sign in</a>
+            <a class="btn" href="#courses">See the courses</a>
+          </div>
+        </div>
+        <figure class="scope">
+          <div class="scope-field" id="field"></div>
+          <figcaption id="caption" aria-live="polite"></figcaption>
+          <div class="slides" id="slides" role="group" aria-label="Choose a specimen"></div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="courses">
+      <div class="wrap">
+        <h2>Courses</h2>
+        <p class="section-intro">Open a course to see what it covers, its lectures and its quizzes.</p>
+        <div class="course-list" id="course-list"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap two-col">
+        <div>
+          <h2>For students</h2>
+          <ul class="ticks">
+            <li>Download lectures and practical notes for each course</li>
+            <li>Take timed quizzes and see your score straight away</li>
+            <li>Check the weekly timetable for your level</li>
+          </ul>
+        </div>
+        <div>
+          <h2>For teaching staff</h2>
+          <ul class="ticks">
+            <li>Upload lectures or share links</li>
+            <li>Write quizzes, or import questions from a spreadsheet</li>
+            <li>Follow results question by question and export them</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="about">
+      <div class="wrap about-grid">
+        <div><h2>About the department</h2><p><a href="people.html">Meet the academic staff</a></p></div>
+        <div id="about-text"></div>
+      </div>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <noscript><p class="wrap">This site needs JavaScript to be switched on.</p></noscript>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/content.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/parts.js"></script>
+  <script src="assets/js/specimens.js"></script>
+  <script src="assets/js/pages/home.js"></script>
+</body>
+</html>

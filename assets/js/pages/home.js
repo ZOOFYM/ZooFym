@@ -22,6 +22,7 @@
     ["book", "Courses", "What each course covers", "#courses"],
     ["calendar", "Timetable", "The weekly schedule by level", "timetable.html"],
     ["users", "Academic staff", staffCount + " members of the department", "people.html"],
+    ["paper", "Publications", "Research articles, newest first", "publications.html"],
     ["support", "Contact us", "Ask the site administrators", "portal.html#contact"]
   ];
   const drawTiles = (signedIn) => Z.clear(Z.$("#quick")).append(...tiles(signedIn).map(([icon, title, sub, href]) =>

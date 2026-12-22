@@ -26,6 +26,7 @@
     const sessionUser = async () => (await sb.auth.getSession()).data.session?.user || null;
     const q = async (builder) => unwrap(await builder);
     const rpc = async (name, args) => unwrap(await sb.rpc(name, args));
+    const fileUrls = new Map();
 
     const imageName = () => `${crypto.randomUUID()}.jpg`;
     const upload = async (bucket, path, blob) => unwrap(await sb.storage.from(bucket).upload(path, blob, { contentType: blob.type }));
@@ -169,16 +170,61 @@
       async staffDirectory() { return rpc("staff_directory"); },
       async chatInbox() { return rpc("chat_inbox"); },
       async chatMessages(convId) {
-        const rows = await q(sb.from("messages").select("*").eq("conversation_id", convId).order("created_at", { ascending: false }).limit(200));
-        return rows.reverse();
+        const rows = await q(sb.from("messages").select("*, message_files(id, path, file_name, size, mime, position)")
+          .eq("conversation_id", convId).order("created_at", { ascending: false }).limit(200));
+        return rows.reverse().map(({ message_files, ...m }) => ({
+          ...m,
+          files: (message_files || []).sort((a, b) => a.position - b.position)
+            .map((f) => ({ id: f.id, path: f.path, name: f.file_name, size: f.size, mime: f.mime }))
+        }));
       },
       async chatMembers(convId) { return rpc("chat_members", { p_conv: convId }); },
       async chatStartDirect(otherId) { return rpc("chat_start_direct", { p_other: otherId }); },
       async chatCreateGroup(title, members) { return rpc("chat_create_group", { p_title: title, p_members: members }); },
       async chatAddMembers(convId, members) { await rpc("chat_add_members", { p_conv: convId, p_members: members }); },
       async chatLeave(convId) { await rpc("chat_leave", { p_conv: convId }); },
-      async chatSend(convId, body) { return rpc("chat_send", { p_conv: convId, p_body: body }); },
-      async chatRemove(messageId) { await rpc("chat_remove_message", { p_msg: messageId }); },
+      // text only goes through chat_send; with files they are stored first, then sent together with the text
+      async chatSend(convId, body, files = [], progress) {
+        if (!files.length) return { ...(await rpc("chat_send", { p_conv: convId, p_body: body })), files: [] };
+        const me = await sessionUser();
+        const uploaded = [];
+        try {
+          for (const [i, f] of files.entries()) {
+            if (progress) progress(i, files.length);
+            const ext = (f.name.match(/\.[A-Za-z0-9]{1,8}$/) || [""])[0];
+            const safe = f.name.slice(0, f.name.length - ext.length).normalize("NFKD").replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "file";
+            const path = `${convId}/${me.id}/${crypto.randomUUID()}-${safe}${ext}`;
+            const mime = f.type || "application/octet-stream";
+            unwrap(await sb.storage.from("chat-files").upload(path, f, { contentType: mime }));
+            uploaded.push({ path, name: f.name, size: f.size, mime });
+          }
+          if (progress) progress(files.length, files.length);
+          const m = await rpc("chat_send_files", { p_conv: convId, p_body: body, p_files: uploaded });
+          return { ...m, files: uploaded.map((u) => ({ id: u.path, path: u.path, name: u.name, size: u.size, mime: u.mime })) };
+        } catch (e) {
+          if (uploaded.length) await discard("chat-files", uploaded.map((u) => u.path)).catch(() => {});
+          throw e;
+        }
+      },
+      // links to files are signed for an hour and kept, so a redraw does not ask again
+      async chatFileUrl(file, { download = false } = {}) {
+        const key = file.path + (download ? "|d" : "");
+        const hit = fileUrls.get(key);
+        if (hit && hit.until > Date.now()) return hit.url;
+        const data = unwrap(await sb.storage.from("chat-files").createSignedUrl(file.path, 3600, download ? { download: file.name } : undefined));
+        fileUrls.set(key, { url: data.signedUrl, until: Date.now() + 50 * 60e3 });
+        return data.signedUrl;
+      },
+      async chatPrefetch(files) {
+        const need = files.filter((f) => { const hit = fileUrls.get(f.path); return !(hit && hit.until > Date.now()) && Z.isPicture(f); });
+        if (!need.length) return;
+        const data = unwrap(await sb.storage.from("chat-files").createSignedUrls(need.map((f) => f.path), 3600));
+        data.forEach((d) => { if (d.signedUrl) fileUrls.set(d.path, { url: d.signedUrl, until: Date.now() + 50 * 60e3 }); });
+      },
+      async chatRemove(messageId, files = []) {
+        await rpc("chat_remove_message", { p_msg: messageId });
+        if (files.length) await discard("chat-files", files.map((f) => f.path)).catch(() => {});   // the stored copies go too
+      },
       async chatMarkRead(convId) { await rpc("chat_mark_read", { p_conv: convId }); },
       // new messages arrive here at once; pages also check every few seconds in case this connection drops
       chatSubscribe(callback) {

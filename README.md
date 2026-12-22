@@ -37,6 +37,7 @@ The admin adds, edits and deletes courses under **Courses**. Deleting a course a
 | `assets/js/portal/` | Portal shell (`core.js`), home dashboards, chat, contact, announcements, student, lecturer and admin screens |
 | `database/schema.sql` | Tables, access rules and quiz marking (run once) |
 | `database/messaging.sql` | Chat, contact requests and announcements (run once, after `schema.sql`) |
+| `database/chat-files.sql` | Files and pictures in staff chat: private storage, up to 10 files of 25 MB per message (run once, after `messaging.sql`) |
 | `database/sample-data.sql` | The three starting courses (run once) |
 
 ## Security

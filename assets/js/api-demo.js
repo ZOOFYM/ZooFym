@@ -360,6 +360,8 @@
             member_count: db.members.filter((o) => o.conversation_id === c.id && !o.left_at).length, is_owner: m.is_owner,
             last_at: last ? last.created_at : c.created_at, last_body: last ? last.body : null, last_sender: last ? last.sender_id : null,
             last_deleted: Boolean(last && last.deleted_at),
+            last_files: last && last.files ? last.files.length : 0,
+            last_images: last && last.files ? last.files.filter(Z.isPicture).length : 0,
             unread: msgs.filter((x) => x.created_at > m.last_read_at && x.sender_id !== me.id && !x.deleted_at).length };
         }).sort(byTime("last_at"));
       },
@@ -421,11 +423,20 @@
         const m = member(convId, me);
         if (m) { m.left_at = now(); save(); ping(); }
       },
-      async chatSend(convId, body) {
+      async chatSend(convId, body, files = [], progress) {
         fresh(); const me = needMember(convId);
-        const t = text(body, 1, 4000, "A message");
+        const t = files.length ? String(body || "").trim() : text(body, 1, 4000, "A message");
+        if (t.length > 4000) fail("A message needs at most 4000 characters.");
+        if (files.length > 10) fail("You can send up to 10 files in one message.");
+        const kept = [];
+        for (const [i, f] of files.entries()) {
+          if (progress) progress(i, files.length);
+          if (f.size > 1.2e6) fail("In preview mode a file can be up to 1.2 MB. The live site accepts up to 25 MB.");
+          kept.push({ id: uid(), name: f.name, size: f.size, mime: f.type || "application/octet-stream", path: await Z.toDataUrl(f) });
+        }
+        if (progress && files.length) progress(files.length, files.length);
         if (db.messages.filter((x) => x.sender_id === me.id && Date.now() - Date.parse(x.created_at) < 60e3).length >= 30) fail("You are sending too fast. Wait a moment.");
-        const m = { id: uid(), conversation_id: convId, sender_id: me.id, body: t, created_at: now(), deleted_at: null };
+        const m = { id: uid(), conversation_id: convId, sender_id: me.id, body: t, created_at: now(), deleted_at: null, files: kept };
         db.messages.push(m);
         db.conversations.find((x) => x.id === convId).last_message_at = m.created_at;
         member(convId, me).last_read_at = m.created_at;
@@ -435,8 +446,10 @@
       async chatRemove(messageId) {
         fresh(); const me = needStaff();
         const m = db.messages.find((x) => x.id === messageId);
-        if (m && m.sender_id === me.id && !m.deleted_at && member(m.conversation_id, me)) { Object.assign(m, { body: "", deleted_at: now() }); save(); ping(); }
+        if (m && m.sender_id === me.id && !m.deleted_at && member(m.conversation_id, me)) { Object.assign(m, { body: "", deleted_at: now(), files: [] }); save(); ping(); }
       },
+      async chatFileUrl(file) { return file.path; },   // preview mode keeps small files inside the saved data
+      async chatPrefetch() {},
       async chatMarkRead(convId) {
         fresh(); const me = needStaff();
         const m = member(convId, me);

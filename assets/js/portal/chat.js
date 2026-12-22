@@ -27,6 +27,20 @@
   }
 
   const snippet = (t) => (t.length > 70 ? t.slice(0, 70) + "…" : t);
+  /* What the conversation list shows for the latest message. */
+  const preview = (c) => {
+    const n = Number(c.last_files || 0), pics = Number(c.last_images || 0);
+    const label = !n ? "" : pics === n ? (n === 1 ? "Photo" : n + " photos") : (n === 1 ? "File" : n + " files");
+    return c.last_body ? (label ? label + ": " : "") + snippet(c.last_body) : label || "No messages yet";
+  };
+  /* Big pictures are reduced before they are sent; everything else is sent as it is. */
+  const prepare = async (files) => Promise.all(files.map(async (f) => {
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size <= 2.5 * 1048576) return f;
+    try {
+      const blob = await Z.resizeImage(f, { max: 2200, quality: 0.88 });
+      return blob.size < f.size ? new File([blob], f.name.replace(/\.[A-Za-z0-9]+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
+    } catch { return f; }
+  }));
 
   async function messages(view, ctx) {
     const { api, me } = ctx;
@@ -65,8 +79,8 @@
       }
       shown.forEach((c) => {
         const direct = c.kind === "direct";
-        const last = c.last_deleted ? "Message removed" : c.last_body
-          ? (c.last_sender === me.id ? "You: " : !direct ? Z.firstName(who(c.last_sender).full_name) + ": " : "") + snippet(c.last_body)
+        const last = c.last_deleted ? "Message removed" : (c.last_body || c.last_files)
+          ? (c.last_sender === me.id ? "You: " : !direct ? Z.firstName(who(c.last_sender).full_name) + ": " : "") + preview(c)
           : "No messages yet";
         list.append(h("li", null,
           h("button", { type: "button", class: "conv" + (c.unread ? " unread" : ""), "aria-current": c.conversation_id === active ? "true" : "false",
@@ -80,14 +94,16 @@
     }
 
     /* ----- right: one conversation ----- */
-    let scroller = null;
+    let scroller = null, composerEl = null, stickUntil = 0;
     const nearBottom = () => !scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
     function drawThread(stick) {
-      const box = Z.thread(thread, { meId: me.id, person: who, showNames: conv.kind === "group", onRemove: remove });
+      const box = Z.thread(thread, { meId: me.id, person: who, showNames: conv.kind === "group", onRemove: remove,
+        fileUrl: (f, forDownload) => api.chatFileUrl(f, { download: forDownload }) });
       if (!thread.length) box.append(h("p", { class: "chat-hint" }, conv.kind === "group" ? "No messages yet. Say hello to the group." : "No messages yet. Say hello."));
       const fresh = h("div", { class: "chat-scroll" }, box);
       if (scroller && scroller.isConnected) scroller.replaceWith(fresh);
       scroller = fresh;
+      if (stick) stickUntil = Date.now() + 4000;   // pictures load after the first draw: stay at the newest message
       return fresh;
     }
     function drawPane() {
@@ -107,8 +123,9 @@
         direct ? Z.avatarFor(other) : h("span", { class: "ava ava-group", "aria-hidden": "true" }, Z.icon("users", 22)),
         h("div", { class: "chat-title" }, h("strong", null, nameOf(conv)), h("span", { class: "muted small" }, subtitle)),
         !direct && h("button", { type: "button", class: "btn btn-sm", onclick: showMembers }, Z.icon("users", 16), "Members"));
-      const composer = Z.composer({ placeholder: "Write a message…", label: "Message", onSend: send });
-      main.append(header, drawThread(), composer);
+      const composer = Z.composer({ placeholder: "Write a message…", label: "Message", onSend: send, attach: true });
+      composerEl = composer;
+      main.append(header, drawThread(true), composer);
       scroller.scrollTop = scroller.scrollHeight;
       Z.autofocus(composer.area);
     }
@@ -120,6 +137,7 @@
       root.classList.add("show-thread");
       history.replaceState(null, "", "#messages/" + id);
       [thread, members] = await Promise.all([api.chatMessages(id), c.kind === "group" ? api.chatMembers(id) : []]);
+      await api.chatPrefetch(thread.flatMap((m) => m.files || [])).catch(() => {});   // one request for all pictures
       drawList(); drawPane();
       await markRead();
     }
@@ -138,10 +156,10 @@
       ctx.badges().catch(() => {});
     }
 
-    async function send(text) {
-      const m = await api.chatSend(active, text);
+    async function send(text, files, progress) {
+      const m = await api.chatSend(active, text, await prepare(files), progress);
       thread = [...thread, m];
-      const fresh = drawThread();
+      const fresh = drawThread(true);
       fresh.scrollTop = fresh.scrollHeight;
       inbox = await api.chatInbox();
       drawList();
@@ -149,7 +167,7 @@
     async function remove(m) {
       if (!window.confirm("Remove this message for everyone in the conversation?")) return;
       await Z.run(null, async () => {
-        await api.chatRemove(m.id);
+        await api.chatRemove(m.id, m.files || []);
         thread = await api.chatMessages(active);
         drawThread();
         inbox = await api.chatInbox(); drawList();
@@ -234,7 +252,8 @@
         if (signature(latest) !== signature(thread)) {
           const stick = nearBottom();
           thread = latest;
-          const fresh = drawThread();
+          await api.chatPrefetch(thread.flatMap((x) => x.files || [])).catch(() => {});
+          const fresh = drawThread(stick);
           if (stick) fresh.scrollTop = fresh.scrollHeight;
           if (c.unread) { await api.chatMarkRead(active); inbox = await api.chatInbox(); }
         } else if (c.unread) { await api.chatMarkRead(active); inbox = await api.chatInbox(); }
@@ -247,6 +266,17 @@
     ctx.onLeave(api.chatSubscribe(soon));
     ctx.onLeave(Z.every(10000, sync));
     ctx.onLeave(() => clearTimeout(queued));
+
+    main.addEventListener("load", () => { if (scroller && Date.now() < stickUntil) scroller.scrollTop = scroller.scrollHeight; }, true);
+    /* drop files anywhere on the conversation */
+    const dragging = (e) => composerEl && e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+    main.addEventListener("dragover", (e) => { if (dragging(e)) { e.preventDefault(); main.classList.add("dropping"); } });
+    main.addEventListener("dragleave", (e) => { if (!main.contains(e.relatedTarget)) main.classList.remove("dropping"); });
+    main.addEventListener("drop", (e) => {
+      if (!dragging(e)) return;
+      e.preventDefault(); main.classList.remove("dropping");
+      composerEl.addFiles(e.dataTransfer.files);
+    });
 
     view.append(root);
     drawList(); drawPane();

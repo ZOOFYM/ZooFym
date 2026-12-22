@@ -179,22 +179,23 @@
   });
 
   /* ---------- Header and footer ---------- */
+  /* Same two-tier header as the portal: a thin university strip above the department bar. */
   const NAV = [
+    ["home", "Home", "index.html"],
     ["courses", "Courses", "index.html#courses"],
     ["timetable", "Timetable", "timetable.html"],
-    ["people", "People", "people.html"],
-    ["about", "About", "index.html#about"],
-    ["contact", "Contact", "#contact"]
+    ["people", "Academic staff", "people.html"],
+    ["about", "About", "index.html#about"]
   ];
 
   Z.renderHeader = function (user) {
     const host = Z.$("#site-header");
     if (!host || Z.portalHeader) return;   // the portal page draws its own header
     const active = document.body.dataset.page;
-    const menu = h("nav", { id: "menu", class: "menu", "aria-label": "Main" },
-      NAV.map(([key, label, href]) => h("a", { href, "aria-current": key === active ? "page" : null }, label)),
-      h("a", { class: "btn btn-primary btn-sm", href: user ? "portal.html" : "login.html" }, user ? "My portal" : "Sign in"));
-    const toggle = h("button", { class: "menu-toggle", type: "button", "aria-expanded": "false", "aria-controls": "menu",
+    const menu = h("nav", { id: "pnav", class: "pnav", "aria-label": "Main" },
+      h("ul", null, NAV.map(([key, label, href]) =>
+        h("li", null, h("a", { class: "pnav-link", href, "aria-current": key === active ? "page" : null }, label)))));
+    const toggle = h("button", { class: "menu-toggle pnav-toggle", type: "button", "aria-expanded": "false", "aria-controls": "pnav",
       onclick: () => {
         const open = menu.classList.toggle("open");
         toggle.setAttribute("aria-expanded", String(open));
@@ -204,40 +205,43 @@
     });
     Z.clear(host).append(
       h("a", { class: "skip", href: "#main" }, "Skip to content"),
-      h("div", { class: "wrap header-row" },
+      h("div", { class: "ptop" }, h("div", { class: "wrap ptop-row" },
+        h("a", { href: C.contact.website, target: "_blank", rel: "noopener" }, "Fayoum University · Faculty of Science"),
+        h("span", { class: "ptop-links" },
+          h("a", { href: user ? "portal.html" : "login.html" }, "Student and staff portal"),
+          h("a", { href: "portal.html#contact" }, "Contact the administration")))),
+      h("div", { class: "pbar" }, h("div", { class: "wrap pbar-row" },
         h("a", { class: "brand", href: "index.html" },
-          h("img", { src: "assets/img/zoology-logo-small.png", alt: "", width: 56, height: 56 }),
+          h("img", { src: "assets/img/zoology-logo-small.png", alt: "", width: 44, height: 44 }),
           h("span", { class: "brand-text" }, h("strong", null, "Department of Zoology"), h("span", null, "Faculty of Science, Fayoum University"))),
-        toggle, menu));
+        toggle, menu,
+        h("a", { class: "btn btn-primary btn-sm pbar-cta", href: user ? "portal.html" : "login.html" }, user ? "My portal" : "Sign in"))));
   };
 
   Z.renderFooter = function () {
     const host = Z.$("#site-footer");
     if (!host) return;
     const c = C.contact;
+    const list = (items) => h("ul", null, items.map(([label, href, external]) =>
+      h("li", null, h("a", Object.assign({ href }, external ? { target: "_blank", rel: "noopener" } : {}), label))));
     Z.clear(host).append(
       h("div", { class: "wrap footer-grid", id: "contact" },
-        h("div", null,
+        h("div", { class: "footer-about" },
           h("div", { class: "footer-brand" },
-            h("img", { src: "assets/img/zoology-logo.png", alt: "Department of Zoology emblem", width: 108, height: 108, loading: "lazy" }),
+            h("img", { src: "assets/img/zoology-logo.png", alt: "Department of Zoology emblem", width: 96, height: 96, loading: "lazy" }),
             h("div", null, h("strong", null, "Department of Zoology"), h("p", null, "Faculty of Science, Fayoum University"))),
           h("div", { class: "footer-logos" },
             h("img", { src: "assets/img/fayoum-university.png", alt: "Fayoum University", width: 115, height: 44 }),
             h("img", { src: "assets/img/faculty-of-science.png", alt: "Faculty of Science", width: 44, height: 44 }))),
-        h("div", null,
-          h("h2", null, "Contact"),
+        h("div", null, h("h2", null, "The department"),
+          list([["About the department", "index.html#about"], ["Courses", "index.html#courses"], ["Academic staff", "people.html"], ["Weekly timetable", "timetable.html"]])),
+        h("div", null, h("h2", null, "Students and staff"),
+          list([["Sign in to the portal", "login.html"], ["Contact the administration", "portal.html#contact"], ["Fayoum University website", c.website, true]])),
+        h("div", null, h("h2", null, "Contact"),
           h("p", null, c.address),
           c.phone && h("p", null, "Phone: ", h("a", { href: "tel:" + c.phone.replace(/\s/g, "") }, c.phone)),
-          c.email && h("p", null, "E-mail: ", h("a", { href: "mailto:" + c.email }, c.email))),
-        h("div", null,
-          h("h2", null, "Links"),
-          h("ul", null,
-            h("li", null, h("a", { href: c.website, target: "_blank", rel: "noopener" }, "Fayoum University website")),
-            h("li", null, h("a", { href: "people.html" }, "Academic staff")),
-            h("li", null, h("a", { href: "timetable.html" }, "Weekly timetable")),
-            h("li", null, h("a", { href: "login.html" }, "Student and staff sign in")),
-            h("li", null, h("a", { href: "portal.html#contact" }, "Contact the administration"))))),
-      h("div", { class: "wrap footer-note" }, `© ${new Date().getFullYear()} Department of Zoology, Fayoum University`));
+          c.email && h("p", null, "E-mail: ", h("a", { href: "mailto:" + c.email }, c.email)))),
+      h("div", { class: "wrap footer-note" }, `© ${new Date().getFullYear()} Department of Zoology, Faculty of Science, Fayoum University`));
   };
 
   /* ---------- Start-up ---------- */

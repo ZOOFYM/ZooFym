@@ -14,18 +14,18 @@
 <body data-page="home">
   <header id="site-header"></header>
   <main id="main">
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
+    <section class="hero2">
+      <div class="wrap hero2-grid">
+        <div class="hero2-text">
           <h1>Department of Zoology</h1>
           <p class="hero-place">Faculty of Science, Fayoum University</p>
           <p class="hero-lead" id="hero-lead"></p>
           <div class="actions">
-            <a class="btn btn-primary" href="login.html">Student and staff sign in</a>
-            <a class="btn" href="#courses">See the courses</a>
+            <a class="btn btn-gold" id="hero-cta" href="login.html">Sign in to the portal</a>
+            <a class="btn btn-ghost" href="#courses">Browse the courses</a>
           </div>
         </div>
-        <figure class="scope">
+        <figure class="scope scope-dark">
           <div class="scope-field" id="field"></div>
           <figcaption id="caption" aria-live="polite"></figcaption>
           <div class="slides" id="slides" role="group" aria-label="Choose a specimen"></div>
@@ -33,39 +33,59 @@
       </div>
     </section>
 
+    <nav class="quick" aria-label="Quick links">
+      <ul class="wrap quick-row" id="quick"></ul>
+    </nav>
+
     <section class="section" id="courses">
       <div class="wrap">
         <h2>Courses</h2>
         <p class="section-intro">Open a course to see what it covers, its lectures and its quizzes.</p>
-        <div class="course-list" id="course-list"></div>
+        <div class="course-grid" id="course-list"></div>
       </div>
     </section>
 
     <section class="section">
-      <div class="wrap two-col">
-        <div>
-          <h2>For students</h2>
-          <ul class="ticks">
-            <li>Download lectures and practical notes for each course</li>
-            <li>Take timed quizzes and see your score straight away</li>
-            <li>Check the weekly timetable for your level</li>
-          </ul>
-        </div>
-        <div>
-          <h2>For teaching staff</h2>
-          <ul class="ticks">
-            <li>Upload lectures or share links</li>
-            <li>Write quizzes, or import questions from a spreadsheet</li>
-            <li>Follow results question by question and export them</li>
-          </ul>
+      <div class="wrap band-grid">
+        <div class="panel" id="today"></div>
+        <div class="portal-card">
+          <h2>What the portal gives you</h2>
+          <div class="portal-cols">
+            <div>
+              <h3>Students</h3>
+              <ul class="ticks">
+                <li>Download lectures and practical notes</li>
+                <li>Take timed quizzes and see your score at once</li>
+                <li>Check the timetable for your level</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Teaching staff</h3>
+              <ul class="ticks">
+                <li>Upload lectures or share links</li>
+                <li>Write quizzes or import them from a spreadsheet</li>
+                <li>Message colleagues in groups or one to one</li>
+              </ul>
+            </div>
+          </div>
+          <div class="actions">
+            <a class="btn btn-gold" id="portal-cta" href="login.html">Sign in to the portal</a>
+            <a class="btn btn-ghost" href="portal.html#contact">Contact the administration</a>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="section" id="about">
       <div class="wrap about-grid">
-        <div><h2>About the department</h2><p><a href="people.html">Meet the academic staff</a></p></div>
-        <div id="about-text"></div>
+        <div>
+          <h2>About the department</h2>
+          <dl class="facts" id="facts"></dl>
+        </div>
+        <div>
+          <div id="about-text"></div>
+          <p><a class="btn" href="people.html">Meet the academic staff</a></p>
+        </div>
       </div>
     </section>
   </main>
@@ -75,6 +95,7 @@
   <script src="assets/js/content.js"></script>
   <script src="assets/js/ui.js"></script>
   <script src="assets/js/parts.js"></script>
+  <script src="assets/js/portal/kit.js"></script>
   <script src="assets/js/specimens.js"></script>
   <script src="assets/js/pages/home.js"></script>
 </body>

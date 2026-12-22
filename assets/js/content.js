@@ -7,6 +7,13 @@ window.ZOO_CONTENT = {
     "Lectures are paired with practical work, where students examine slides and specimens first-hand and learn to record what they see."
   ],
 
+  /* Study programmes of the department. Set active to true or false when a programme opens or closes. */
+  programmes: [
+    { name: "Zoology", active: false },
+    { name: "Zoology and Chemistry", active: true },
+    { name: "Chemistry, Entomology and Environmental Health", active: false }
+  ],
+
   contact: {
     address: "Department of Zoology, Faculty of Science, Fayoum University, Fayoum, Egypt",
     phone: "",   // add the department phone number

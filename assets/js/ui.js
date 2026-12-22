@@ -182,6 +182,7 @@
   /* Same two-tier header as the portal: a thin university strip above the department bar. */
   const NAV = [
     ["home", "Home", "index.html"],
+    ["programmes", "Programmes", "index.html#programmes"],
     ["courses", "Courses", "index.html#courses"],
     ["timetable", "Timetable", "timetable.html"],
     ["people", "Academic staff", "people.html"],
@@ -234,7 +235,7 @@
             h("img", { src: "assets/img/fayoum-university.png", alt: "Fayoum University", width: 115, height: 44 }),
             h("img", { src: "assets/img/faculty-of-science.png", alt: "Faculty of Science", width: 44, height: 44 }))),
         h("div", null, h("h2", null, "The department"),
-          list([["About the department", "index.html#about"], ["Courses", "index.html#courses"], ["Academic staff", "people.html"], ["Weekly timetable", "timetable.html"]])),
+          list([["About the department", "index.html#about"], ["Programmes", "index.html#programmes"], ["Courses", "index.html#courses"], ["Academic staff", "people.html"], ["Weekly timetable", "timetable.html"]])),
         h("div", null, h("h2", null, "Students and staff"),
           list([["Sign in to the portal", "login.html"], ["Contact the administration", "portal.html#contact"], ["Fayoum University website", c.website, true]])),
         h("div", null, h("h2", null, "Contact"),
@@ -246,7 +247,7 @@
 
   /* ---------- Start-up ---------- */
   /* Bump this (and the ?v= in the pages) whenever files change, so browsers do not keep old copies. */
-  Z.version = "20261222c";
+  Z.version = "20261222d";
   const loadScript = (src) => new Promise((res, rej) => {
     const s = h("script", { src: /^assets\//.test(src) ? src + "?v=" + Z.version : src });
     s.onload = res;

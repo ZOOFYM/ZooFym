@@ -29,6 +29,12 @@
       h("span", null, h("strong", null, title), h("span", null, sub))))));
   drawTiles(false);
 
+  /* ---------- programmes ---------- */
+  Z.$("#programme-list").append(...C.programmes.map((pr) =>
+    h("li", { class: "programme-card", "data-active": String(pr.active) },
+      h("h3", null, pr.name),
+      h("p", { class: "status" }, h("span", { class: "dot", "aria-hidden": "true" }), pr.active ? "Active" : "Not active"))));
+
   /* ---------- courses ---------- */
   const facts = { staff: staffCount };
   const drawFacts = () => Z.clear(Z.$("#facts")).append(...[

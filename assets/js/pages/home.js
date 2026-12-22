@@ -90,7 +90,7 @@
     const signedIn = Boolean(me && me.status === "approved");
     drawTiles(signedIn);
     if (signedIn) ["#hero-cta", "#portal-cta"].forEach((id) => { Z.$(id).href = "portal.html"; Z.$(id).textContent = "Open my portal"; });
-    facts.classes = entries.length; drawFacts();
+    facts.classes = entries.length || null; drawFacts();
     setupToday(entries, me && me.role === "student" && me.level ? String(me.level) : "");
 
     /* The admin gets a shortcut from the public list to the screen that adds and deletes courses. */

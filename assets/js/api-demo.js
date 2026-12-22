@@ -344,6 +344,101 @@
       async timetableAdd(rows) { needAdmin(); rows.forEach((r) => db.timetable.push({ ...r, id: uid() })); save(); },
       async timetableDelete(id) { needAdmin(); db.timetable = db.timetable.filter((t) => t.id !== id); save(); },
 
+      /* ----- research assistant (preview) -----
+         No AI runs here. The preview returns clearly labelled SAMPLE text with made-up references that carry no
+         links, so nothing in it can be mistaken for a real paper. The live site uses the Edge Function. */
+      async aiCall(action, body, opts = {}) {
+        fresh(); const me = needStaff();
+        const signal = opts.signal;
+        const pause = (ms) => new Promise((resolve, reject) => {
+          const t = setTimeout(resolve, ms);
+          if (signal) signal.addEventListener("abort", () => { clearTimeout(t); reject(Object.assign(new Error("Stopped"), { name: "AbortError", code: "aborted" })); }, { once: true });
+        });
+        const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+        if (!db.ai || db.ai.day !== day) db.ai = { day, used: {} };
+        const daily = me.role === "admin" ? 300 : 100, used = db.ai.used[me.id] || 0;
+        const off = store.get("zoo-demo-ai-off") === "1";
+        if (action === "status") return { ok: true, configured: !off, daily, used, remaining: daily - used };
+        if (off) throw Object.assign(new Error("The AI part of the assistant is not switched on yet."), { code: "not_configured", status: 503 });
+        const cost = action === "ask" ? (body.length === "detailed" ? 2 : 1) : action === "review_plan" ? 3 : action === "review_section" ? 2 : action === "review_abstract" ? 1 : 0;
+        if (!cost) throw Object.assign(new Error("Unknown request."), { code: "bad_action", status: 400 });
+        if (used + cost > daily) throw Object.assign(new Error("You have used all of today's credits. They renew at midnight (Cairo time)."), { code: "limit", status: 429 });
+        await pause(action === "ask" ? 900 : 500);
+        const flag = store.get("zoo-demo-ai-fail");              // lets the tests make one section fail, once
+        if (action === "review_section" && flag && body.section && flag === body.section.id) {
+          store.del("zoo-demo-ai-fail");
+          throw Object.assign(new Error("PubMed did not answer in time. Please try again."), { code: "pubmed", status: 502 });
+        }
+        db.ai.used[me.id] = used + cost; save();
+        const left = daily - used - cost;
+        const SAMPLE = [
+          ["900001", "Sample Author A, Sample Author B", "A made-up title for the preview", 2021],
+          ["900002", "Sample Author C", "Another made-up title for the preview", 2019],
+          ["900003", "Sample Author D, Sample Author E, Sample Author F", "A third made-up title for the preview", 2023],
+          ["900004", "Sample Author G", "A fourth made-up title for the preview", 2017],
+          ["900005", "Sample Author H, Sample Author I", "A fifth made-up title for the preview", 2022],
+          ["900006", "Sample Author J", "A sixth made-up title for the preview", 2015]
+        ];
+        const refsFor = (ids) => Object.fromEntries(SAMPLE.filter(([id]) => ids.includes(id)).map(([id, au, ti, yr]) => [id,
+          { pmid: id, title: ti, authors: au, journal: "Sample Journal", year: yr, doi: "", pmc: "", type: "Journal Article", sample: true,
+            citation: `${au}. ${ti}. Sample Journal. ${yr};1(1):1-10. [Made-up reference for the preview, not a real paper]` }]));
+        const ar = body.lang === "ar" || (body.lang === "auto" && /[\u0600-\u06FF]/.test(body.question || ""));
+        const searches = [{ query: "sample[tiab] AND preview[tiab]", count: 1234 }, { query: "example[tiab] AND demonstration[tiab]", count: 567 }];
+        if (action === "ask") {
+          const q = String(body.question || "");
+          if (/pizza|football|weather/i.test(q)) return { ok: true, answer: "This is a sample reply. I answer scientific questions with evidence from PubMed. Please ask a question about biology, zoology, medicine or another science.", offTopic: true, refs: {}, issues: [], searches: [], read: 0, remaining: left };
+          if (/zzzz/i.test(q)) return { ok: true, answer: "", noRecords: true, refs: {}, issues: [], searches, read: 0, remaining: left };
+          const len = body.length === "auto" ? "standard" : body.length;
+          const brief = ar ? "هذا نص تجريبي فقط وليس إجابة حقيقية، فلا يعمل الذكاء الاصطناعي في وضع المعاينة [@900001]." : "**Sample answer.** This text is a placeholder: the preview does not run the AI, so nothing here is real evidence [@900001].";
+          const standard = ar ? `${brief}\n\nفي الموقع الحي يبحث المساعد في PubMed ويقرأ الملخصات ثم يكتب الإجابة ويذكر المراجع المرقمة [@900002, @900003].` : `${brief}\n\nOn the live site the assistant searches PubMed, reads the abstracts and writes the answer from them, with numbered references [@900002][@900003]. Statements that a cited abstract does not clearly support are highlighted for you.`;
+          const detailed = `${standard}\n\n## Background\nThis is the second sample section of a detailed answer. It cites an earlier made-up record [@900004] and a later one [@900005].\n\n## What the evidence suggests\n- A first sample point, supported by one paper [@900001].\n- A second sample point, supported by two papers [@900002][@900006].\n\n## Limits\nThis sentence is flagged on purpose in the preview so that you can see how a doubtful claim looks [@900003].`;
+          const answer = len === "brief" ? brief : len === "detailed" ? detailed : standard;
+          const ids = [...answer.matchAll(/\[@(\d+)\]/g)].map((m) => m[1]);
+          const issues = len === "detailed" ? [{ pmid: "900003", claim: "This sentence is flagged on purpose in the preview", problem: "not_supported", note: "Sample warning: in the live site the abstract of the cited paper does not clearly support this statement." }] : [];
+          return { ok: true, answer, refs: refsFor(ids), issues, checked: ids.length, repaired: false, notes: [], searches, read: 18, advised: len, remaining: left };
+        }
+        if (action === "review_plan") {
+          const words = [1500, 3000, 5000].includes(Number(body.words)) ? Number(body.words) : 3000;
+          const n = { 1500: 4, 3000: 6, 5000: 8 }[words];
+          const heads = ar ? ["مقدمة", "القسم الثاني", "القسم الثالث", "القسم الرابع", "القسم الخامس", "القسم السادس", "القسم السابع", "الخلاصة"] : ["Introduction", "Second sample section", "Third sample section", "Fourth sample section", "Fifth sample section", "Sixth sample section", "Seventh sample section", "Conclusion"];
+          const sections = Array.from({ length: n }, (_, i) => {
+            const last = i === n - 1;
+            return { id: "s" + (i + 1), kind: i === 0 ? "intro" : last ? "conclusion" : "body", heading: last ? heads[7] : heads[i], brief: "Sample brief.", queries: last ? [] : ["sample[tiab]"], words: Math.round(words / n) };
+          });
+          return { ok: true, title: (ar ? "مراجعة تجريبية: " : "Sample review: ") + String(body.topic || "").slice(0, 120), keywords: ["sample", "preview", "placeholder"], sections, words, lang: ar ? "ar" : "en", remaining: left };
+        }
+        if (action === "review_section") {
+          const sec = body.section || {}, i = Number(String(sec.id || "s1").slice(1)) || 1;
+          const a = "90000" + (((i - 1) % 6) + 1), b = "90000" + ((i % 6) + 1);
+          const markdown = sec.kind === "conclusion"
+            ? (ar ? "هذا نص تجريبي للخلاصة، ولا يعبر عن أدلة حقيقية [@900001][@900002]." : "This is a sample conclusion. It is a placeholder and not real evidence [@900001][@900002].")
+            : (ar ? `هذا نص تجريبي للقسم "${sec.heading}". لا يعمل الذكاء الاصطناعي في وضع المعاينة [@${a}].\n\nفقرة ثانية تجريبية [@${b}].` : `This is sample text for the section "${sec.heading}". The preview does not run the AI, so none of it is real evidence [@${a}].\n\nA second sample paragraph follows, citing another made-up record [@${b}].`);
+          const ids = [...markdown.matchAll(/\[@(\d+)\]/g)].map((m) => m[1]);
+          return { ok: true, markdown, refs: refsFor(ids), issues: [], checked: ids.length, repaired: false, notes: [], searches: sec.kind === "conclusion" ? [] : searches.slice(0, 1), read: 14, remaining: left };
+        }
+        return { ok: true, abstract: ar ? "ملخص تجريبي لا يعبر عن أدلة حقيقية." : "This sample abstract is a placeholder. The preview does not run the AI, so the review contains no real evidence.", keywords: ["sample", "preview"], remaining: left };
+      },
+      async aiList() {
+        fresh(); const me = needStaff();
+        return copy((db.aiItems || []).filter((i) => i.user_id === me.id).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 300).map(({ body, ...r }) => r));
+      },
+      async aiGet(id) {
+        fresh(); const me = needStaff();
+        const it = (db.aiItems || []).find((i) => i.id === id && i.user_id === me.id);
+        return it ? copy(it) : fail("This item was not found.");
+      },
+      async aiSave({ kind, title, prompt, body }) {
+        fresh(); const me = needStaff();
+        db.aiItems = db.aiItems || [];
+        if (db.aiItems.filter((i) => i.user_id === me.id).length >= 300) fail("Your history is full (300 items). Delete some to save new ones.");
+        const row = { id: uid(), user_id: me.id, kind, title: String(title).slice(0, 240), prompt: String(prompt || "").slice(0, 3000), body: copy(body), created_at: now() };
+        db.aiItems.push(row); save(); return { id: row.id };
+      },
+      async aiDelete(id) {
+        fresh(); const me = needStaff();
+        db.aiItems = (db.aiItems || []).filter((i) => !(i.id === id && i.user_id === me.id)); save();
+      },
+
       /* ----- staff chat ----- */
       async staffDirectory() {
         fresh(); needStaff();

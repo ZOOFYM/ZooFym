@@ -7,9 +7,9 @@
     student: [["lectures", "Lectures", "book"], ["quizzes", "Quizzes", "quiz"], ["timetable", "Timetable", "calendar"],
       ["contact", "Contact administration", "support", "support"], ["account", "Account", "user"]],
     instructor: [["lectures", "Lectures", "book"], ["quizzes", "Quizzes", "quiz"], ["results", "Results", "bars"], ["timetable", "Timetable", "calendar"],
-      ["messages", "Messages", "chat", "chat"], ["contact", "Contact administration", "support", "support"]],
+      ["messages", "Messages", "chat", "chat"], ["assistant", "Research assistant", "flask"], ["contact", "Contact administration", "support", "support"]],
     admin: [["courses", "Courses", "layers"], ["accounts", "Accounts", "users"], ["logins", "New logins", "key"], ["announcements", "Announcements", "megaphone"],
-      ["support", "Support inbox", "inbox", "support"], ["messages", "Messages", "chat", "chat"], ["results", "Results", "bars"], ["timetable", "Timetable", "calendar"]]
+      ["support", "Support inbox", "inbox", "support"], ["messages", "Messages", "chat", "chat"], ["assistant", "Research assistant", "flask"], ["results", "Results", "bars"], ["timetable", "Timetable", "calendar"]]
   };
   const EXTERNAL = [["Fayoum University", C.contact.website, "globe", true], ["Department public website", "index.html", "home"], ["Academic staff", "people.html", "users"]];
 

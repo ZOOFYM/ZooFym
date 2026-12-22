@@ -167,6 +167,44 @@
       async timetableDelete(id) { await q(sb.from("timetable_entries").delete().eq("id", id).select().single()); },
 
       /* ----- staff chat (every change goes through a database function) ----- */
+      /* ----- research assistant: the Edge Function "research-assistant" and the saved items ----- */
+      async aiCall(action, body, opts = {}) {
+        const { data } = await sb.auth.getSession();
+        const token = data.session && data.session.access_token;
+        if (!token) throw Object.assign(new Error("Please sign in again."), { code: "signin", status: 401 });
+        const ctl = new AbortController();
+        const stop = () => ctl.abort();
+        if (opts.signal) { if (opts.signal.aborted) stop(); else opts.signal.addEventListener("abort", stop, { once: true }); }
+        const timer = setTimeout(() => { ctl.__late = true; ctl.abort(); }, 170000);
+        let res, out = null;
+        try {
+          res = await fetch(`${cfg.supabaseUrl}/functions/v1/research-assistant`, {
+            method: "POST", signal: ctl.signal,
+            headers: { "content-type": "application/json", authorization: `Bearer ${token}`, apikey: cfg.supabaseKey },
+            body: JSON.stringify({ ...body, action })
+          });
+          const text = await res.text();
+          try { out = text ? JSON.parse(text) : null; } catch { out = null; }
+        } catch (e) {
+          if (ctl.__late) throw Object.assign(new Error("The server took too long to answer. Please try again."), { code: "timeout" });
+          if (ctl.signal.aborted || e.name === "AbortError") throw Object.assign(new Error("Stopped"), { code: "aborted", name: "AbortError" });
+          throw Object.assign(new Error("Cannot reach the server. Check your internet connection."), { code: "network" });
+        } finally { clearTimeout(timer); if (opts.signal) opts.signal.removeEventListener("abort", stop); }
+        if (res.status === 404 && !(out && out.code)) throw Object.assign(new Error("The research assistant is not installed on the server yet."), { code: "not_installed", status: 404 });
+        if (!res.ok || !out || out.ok === false) {
+          const message = (out && out.message) || (res.status >= 500 ? "The server took too long or ran into a problem. Please try again." : "The request failed. Please try again.");
+          throw Object.assign(new Error(message), { code: (out && out.code) || "server", status: res.status });
+        }
+        return out;
+      },
+      async aiList() { return q(sb.from("ai_items").select("id, kind, title, prompt, created_at").order("created_at", { ascending: false }).limit(300)); },
+      async aiGet(id) { return q(sb.from("ai_items").select("id, kind, title, prompt, body, created_at").eq("id", id).single()); },
+      async aiSave({ kind, title, prompt, body }) {
+        try { return await q(sb.from("ai_items").insert({ kind, title, prompt: prompt || "", body }).select("id").single()); }
+        catch (e) { throw /permission/i.test(e.message) ? new Error("Your history is full (300 items). Delete some to save new ones.") : e; }
+      },
+      async aiDelete(id) { await q(sb.from("ai_items").delete().eq("id", id)); },
+
       async staffDirectory() { return rpc("staff_directory"); },
       async chatInbox() { return rpc("chat_inbox"); },
       async chatMessages(convId) {

@@ -18,12 +18,14 @@
       { key: "home", label: "Home", icon: "home" },
       { label: "Academics", icon: "book", items: [ACADEMIC[0], ACADEMIC[1], ["results", "Results", "bars"], ACADEMIC[2]] },
       { key: "messages", label: "Messages", icon: "chat", badge: "chat" },
+      { key: "assistant", label: "Research assistant", icon: "flask" },
       { key: "contact", label: "Contact administration", icon: "support", badge: "support" }
     ],
     admin: [
       { key: "home", label: "Home", icon: "home" },
       { label: "Academics", icon: "book", items: [ACADEMIC[0], ACADEMIC[1], ["results", "Results", "bars"], ACADEMIC[2]] },
       { key: "messages", label: "Messages", icon: "chat", badge: "chat" },
+      { key: "assistant", label: "Research assistant", icon: "flask" },
       { label: "Administration", icon: "sliders", badge: "support", items: [["courses", "Courses", "layers"], ["accounts", "Accounts", "users"],
         ["logins", "New logins", "key"], ["announcements", "Announcements", "megaphone"], ["support", "Support inbox", "inbox", "support"]] }
     ]

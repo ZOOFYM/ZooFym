@@ -53,7 +53,8 @@
   };
 
   function seed() {
-    const d = { users: [], courses: [], instructors: [], materials: [], quizzes: [], questions: [], attempts: [], timetable: [] };
+    const d = { users: [], courses: [], instructors: [], materials: [], quizzes: [], questions: [], attempts: [], timetable: [],
+      announcements: [], conversations: [], members: [], messages: [], support: [], supportMsgs: [] };
     const user = (id, full_name, role, status, extra) =>
       d.users.push({ id, full_name, role, status, email: null, login_id: null, must_change: false, photo_path: null,
         student_no: null, level: null, created_at: now(), ...extra });
@@ -81,6 +82,14 @@
      [2, "10:00", "12:00", "Invertebrates I", "lecture", "Hall B"],
      [3, "09:00", "11:00", "Physiology", "lecture", "Hall A"]].forEach(([day, start_time, end_time, course_title, kind, room]) =>
       d.timetable.push({ id: uid(), level: 1, day, start_time, end_time, course_title, kind, room, lecturer: "" }));
+    const day = 864e5;
+    d.announcements.push(
+      { id: uid(), title: "Welcome to the department portal", audience: "all", pinned: true, created_by: null, created_at: new Date(Date.now() - 2 * day).toISOString(),
+        body: "Lectures, quizzes and the weekly timetable are now in one place. Staff can message each other under Messages, and everyone can write to the administration under Contact administration." },
+      { id: uid(), title: "Mid-term quizzes open next week", audience: "students", pinned: false, created_by: null, created_at: new Date(Date.now() - day).toISOString(),
+        body: "Each quiz has a time limit and can be taken once. Check the Quizzes page for your courses." },
+      { id: uid(), title: "Lecturers: please upload your first lecture", audience: "staff", pinned: false, created_by: null, created_at: now(),
+        body: "Open Academics > Lectures and add a file or a link for each course you teach." });
     return d;
   }
 
@@ -88,6 +97,8 @@
     let db;
     try { db = JSON.parse(store.get(KEY)); } catch { db = null; }
     if (!db) { db = seed(); store.set(KEY, JSON.stringify(db)); }
+    const COLLECTIONS = ["announcements", "conversations", "members", "messages", "support", "supportMsgs"];
+    COLLECTIONS.forEach((k) => { if (!db[k]) db[k] = []; });
     const files = {};
     const save = () => store.set(KEY, JSON.stringify(db));
     const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -99,6 +110,30 @@
         db.instructors.some((i) => i.course_id === courseId && i.instructor_id === u.id));
     const needManage = (courseId) => manages(courseId) || fail("You do not manage this course.");
     const needAdmin = () => isAdmin(user()) || fail("Only the admin can do this.");
+    const isStaff = (u) => Boolean(u && u.status === "approved" && (u.role === "instructor" || u.role === "admin"));
+    const needStaff = () => { const u = need(); return isStaff(u) ? u : fail("Chat is for teaching staff."); };
+    // other tabs and other sign-ins write to the same saved data, so chat and support read it fresh each time
+    const fresh = () => {
+      try { const d = JSON.parse(store.get(KEY)); if (d) { COLLECTIONS.forEach((k) => { if (!d[k]) d[k] = []; }); db = d; } } catch { /* keep memory copy */ }
+    };
+    const listeners = new Set();
+    const ping = () => listeners.forEach((f) => { try { f(); } catch (e) { console.warn(e); } });
+    window.addEventListener("storage", (e) => { if (e.key === KEY) ping(); });
+    const text = (v, min, max, what) => {
+      const t = String(v ?? "").trim();
+      if (t.length < min || t.length > max) fail(`${what} needs ${min === 1 ? "1" : min} to ${max} characters.`);
+      return t;
+    };
+    const member = (convId, u) => db.members.find((m) => m.conversation_id === convId && m.user_id === u.id && !m.left_at);
+    const needMember = (convId) => { const u = needStaff(); return member(convId, u) ? u : fail("You are not part of this conversation."); };
+    const staffIds = (ids) => ids.every((id) => isStaff(db.users.find((u) => u.id === id))) || fail("Groups can only include teaching staff.");
+    const person = (u) => (u ? { id: u.id, full_name: u.full_name, role: u.role, photo_path: u.photo_path || null } : null);
+    const byTime = (key) => (a, b) => String(b[key]).localeCompare(String(a[key]));
+    const SUPPORT_KINDS = ["question", "problem", "account", "content", "other"];
+    const requestOf = (id, u) => {
+      const r = db.support.find((x) => x.id === id);
+      return r && (isAdmin(u) || r.user_id === u.id) ? r : fail("Request not found.");
+    };
     const quizById = (id) => db.quizzes.find((q) => q.id === id) || fail("Quiz not found.");
     const questionsOf = (id) => db.questions.filter((q) => q.quiz_id === id).sort((a, b) => a.position - b.position);
 
@@ -309,6 +344,172 @@
       async timetableAdd(rows) { needAdmin(); rows.forEach((r) => db.timetable.push({ ...r, id: uid() })); save(); },
       async timetableDelete(id) { needAdmin(); db.timetable = db.timetable.filter((t) => t.id !== id); save(); },
 
+      /* ----- staff chat ----- */
+      async staffDirectory() {
+        fresh(); needStaff();
+        return copy(db.users.filter(isStaff).map(person)).sort((a, b) => a.full_name.localeCompare(b.full_name));
+      },
+      async chatInbox() {
+        fresh(); const me = needStaff();
+        return db.members.filter((m) => m.user_id === me.id && !m.left_at).map((m) => {
+          const c = db.conversations.find((x) => x.id === m.conversation_id);
+          const msgs = db.messages.filter((x) => x.conversation_id === c.id && x.created_at >= m.joined_at).sort((a, b) => a.created_at.localeCompare(b.created_at));
+          const last = msgs[msgs.length - 1];
+          const other = c.kind === "direct" ? db.members.find((o) => o.conversation_id === c.id && o.user_id !== me.id) : null;
+          return { conversation_id: c.id, kind: c.kind, title: c.title, other_user: other ? other.user_id : null,
+            member_count: db.members.filter((o) => o.conversation_id === c.id && !o.left_at).length, is_owner: m.is_owner,
+            last_at: last ? last.created_at : c.created_at, last_body: last ? last.body : null, last_sender: last ? last.sender_id : null,
+            last_deleted: Boolean(last && last.deleted_at),
+            unread: msgs.filter((x) => x.created_at > m.last_read_at && x.sender_id !== me.id && !x.deleted_at).length };
+        }).sort(byTime("last_at"));
+      },
+      async chatMessages(convId) {
+        fresh(); const me = needMember(convId);
+        const joined = member(convId, me).joined_at;
+        return copy(db.messages.filter((x) => x.conversation_id === convId && x.created_at >= joined)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(-200));
+      },
+      async chatMembers(convId) {
+        fresh(); needMember(convId);
+        return copy(db.members.filter((m) => m.conversation_id === convId && !m.left_at)
+          .map((m) => ({ ...person(db.users.find((u) => u.id === m.user_id)), user_id: m.user_id, is_owner: m.is_owner }))
+          .sort((a, b) => Number(b.is_owner) - Number(a.is_owner) || a.full_name.localeCompare(b.full_name)));
+      },
+      async chatStartDirect(otherId) {
+        fresh(); const me = needStaff();
+        if (!otherId || otherId === me.id) fail("Choose someone else to write to.");
+        if (!isStaff(db.users.find((u) => u.id === otherId))) fail("You can only write to teaching staff.");
+        const key = [me.id, otherId].sort().join(":");
+        let c = db.conversations.find((x) => x.direct_key === key);
+        if (!c) {
+          c = { id: uid(), kind: "direct", title: null, direct_key: key, created_by: me.id, created_at: now(), last_message_at: now() };
+          db.conversations.push(c);
+          [me.id, otherId].forEach((id) => db.members.push({ conversation_id: c.id, user_id: id, is_owner: false, joined_at: now(), last_read_at: now(), left_at: null }));
+          save(); ping();
+        }
+        return c.id;
+      },
+      async chatCreateGroup(title, memberIds) {
+        fresh(); const me = needStaff();
+        const name = text(title, 1, 80, "The group name");
+        const ids = [...new Set(memberIds)].filter((id) => id !== me.id);
+        if (!ids.length || ids.length > 150) fail("Choose between 1 and 150 members.");
+        staffIds(ids);
+        const c = { id: uid(), kind: "group", title: name, direct_key: null, created_by: me.id, created_at: now(), last_message_at: now() };
+        db.conversations.push(c);
+        [me.id, ...ids].forEach((id) => db.members.push({ conversation_id: c.id, user_id: id, is_owner: id === me.id, joined_at: now(), last_read_at: now(), left_at: null }));
+        save(); ping();
+        return c.id;
+      },
+      async chatAddMembers(convId, ids) {
+        fresh(); const me = needStaff();
+        const mine = member(convId, me), c = db.conversations.find((x) => x.id === convId);
+        if (!mine || !mine.is_owner || !c || c.kind !== "group") fail("Only the person who made the group can add members.");
+        if (!ids.length || ids.length > 150) fail("Choose between 1 and 150 members.");
+        staffIds(ids);
+        ids.forEach((id) => {
+          const old = db.members.find((m) => m.conversation_id === convId && m.user_id === id);
+          if (!old) db.members.push({ conversation_id: convId, user_id: id, is_owner: false, joined_at: now(), last_read_at: now(), left_at: null });
+          else if (old.left_at) Object.assign(old, { left_at: null, joined_at: now(), last_read_at: now() });
+        });
+        save(); ping();
+      },
+      async chatLeave(convId) {
+        fresh(); const me = needStaff();
+        const c = db.conversations.find((x) => x.id === convId);
+        if (!c || c.kind !== "group") fail("Only groups can be left.");
+        const m = member(convId, me);
+        if (m) { m.left_at = now(); save(); ping(); }
+      },
+      async chatSend(convId, body) {
+        fresh(); const me = needMember(convId);
+        const t = text(body, 1, 4000, "A message");
+        if (db.messages.filter((x) => x.sender_id === me.id && Date.now() - Date.parse(x.created_at) < 60e3).length >= 30) fail("You are sending too fast. Wait a moment.");
+        const m = { id: uid(), conversation_id: convId, sender_id: me.id, body: t, created_at: now(), deleted_at: null };
+        db.messages.push(m);
+        db.conversations.find((x) => x.id === convId).last_message_at = m.created_at;
+        member(convId, me).last_read_at = m.created_at;
+        save(); ping();
+        return copy(m);
+      },
+      async chatRemove(messageId) {
+        fresh(); const me = needStaff();
+        const m = db.messages.find((x) => x.id === messageId);
+        if (m && m.sender_id === me.id && !m.deleted_at && member(m.conversation_id, me)) { Object.assign(m, { body: "", deleted_at: now() }); save(); ping(); }
+      },
+      async chatMarkRead(convId) {
+        fresh(); const me = needStaff();
+        const m = member(convId, me);
+        if (m) { m.last_read_at = now(); save(); }
+      },
+      chatSubscribe(callback) { listeners.add(callback); return () => listeners.delete(callback); },
+
+      /* ----- contact the administration ----- */
+      async supportList() {
+        fresh(); const me = need();
+        return copy(db.support.filter((r) => isAdmin(me) || r.user_id === me.id).sort(byTime("updated_at")).map((r) => {
+          const u = db.users.find((x) => x.id === r.user_id);
+          return isAdmin(me) && u ? { ...r, requester: { full_name: u.full_name, role: u.role, login_id: u.login_id, student_no: u.student_no, level: u.level } } : r;
+        }));
+      },
+      async supportThread(requestId) {
+        fresh(); requestOf(requestId, need());
+        return copy(db.supportMsgs.filter((m) => m.request_id === requestId).sort((a, b) => a.created_at.localeCompare(b.created_at)));
+      },
+      async supportCreate({ category, subject, body }) {
+        fresh(); const me = need();
+        const kind = category || "question";
+        if (!SUPPORT_KINDS.includes(kind)) fail("Choose what your message is about.");
+        const subj = text(subject, 3, 140, "The subject"), msg = text(body, 1, 4000, "The message");
+        if (db.support.filter((r) => r.user_id === me.id && Date.now() - Date.parse(r.created_at) < 864e5).length >= 10) {
+          fail("You have sent many requests today. Please wait for an answer, or try again tomorrow.");
+        }
+        const r = { id: uid(), user_id: me.id, category: kind, subject: subj, status: "open", user_unread: false, admin_unread: true, created_at: now(), updated_at: now() };
+        db.support.push(r);
+        db.supportMsgs.push({ id: uid(), request_id: r.id, sender_id: me.id, from_admin: false, body: msg, created_at: now() });
+        save(); ping();
+        return r.id;
+      },
+      async supportReply(requestId, body) {
+        fresh(); const me = need();
+        const r = requestOf(requestId, me), admin = isAdmin(me);
+        const msg = text(body, 1, 4000, "The message");
+        if (r.status === "closed" && !admin) fail("This request is closed. Send a new one.");
+        db.supportMsgs.push({ id: uid(), request_id: r.id, sender_id: me.id, from_admin: admin, body: msg, created_at: now() });
+        if (admin) Object.assign(r, { status: "answered", user_unread: true, admin_unread: false, updated_at: now() });
+        else Object.assign(r, { status: "open", admin_unread: true, updated_at: now() });
+        save(); ping();
+      },
+      async supportSetStatus(requestId, status) {
+        fresh(); needAdmin();
+        if (!["open", "answered", "closed"].includes(status)) fail("Unknown status.");
+        Object.assign(requestOf(requestId, user()), { status, updated_at: now() }); save(); ping();
+      },
+      async supportMarkRead(requestId) {
+        fresh(); const me = need(), r = requestOf(requestId, me);
+        if (r.user_id === me.id) r.user_unread = false;
+        if (isAdmin(me)) r.admin_unread = false;
+        save();
+      },
+
+      /* ----- announcements ----- */
+      async announcements() {
+        fresh(); const me = need();
+        const ok = (a) => isAdmin(me) || a.audience === "all" || (a.audience === "staff" && me.role === "instructor") || (a.audience === "students" && me.role === "student");
+        return copy(db.announcements.filter(ok).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.created_at.localeCompare(a.created_at)));
+      },
+      async announcementSave(a) {
+        fresh(); needAdmin();
+        const row = { title: text(a.title, 1, 140, "The title"), body: String(a.body || "").trim(), audience: a.audience || "all", pinned: Boolean(a.pinned) };
+        if (row.body.length > 2000) fail("The text can have up to 2000 characters.");
+        if (!["all", "staff", "students"].includes(row.audience)) fail("Choose who should see it.");
+        if (a.id) Object.assign(db.announcements.find((x) => x.id === a.id) || fail("Announcement not found."), row);
+        else db.announcements.push({ id: uid(), created_by: user().id, created_at: now(), ...row });
+        save();
+      },
+      async announcementRemove(id) { fresh(); needAdmin(); db.announcements = db.announcements.filter((x) => x.id !== id); save(); },
+
+      async pendingCount() { needAdmin(); return db.users.filter((u) => u.status === "pending").length; },
       async users() { needAdmin(); return copy([...db.users].reverse()).map(hide); },
       async updateUser(id, changes) {
         needAdmin();

@@ -189,7 +189,7 @@
 
   Z.renderHeader = function (user) {
     const host = Z.$("#site-header");
-    if (!host) return;
+    if (!host || Z.portalHeader) return;   // the portal page draws its own header
     const active = document.body.dataset.page;
     const menu = h("nav", { id: "menu", class: "menu", "aria-label": "Main" },
       NAV.map(([key, label, href]) => h("a", { href, "aria-current": key === active ? "page" : null }, label)),
@@ -235,7 +235,8 @@
             h("li", null, h("a", { href: c.website, target: "_blank", rel: "noopener" }, "Fayoum University website")),
             h("li", null, h("a", { href: "people.html" }, "Academic staff")),
             h("li", null, h("a", { href: "timetable.html" }, "Weekly timetable")),
-            h("li", null, h("a", { href: "login.html" }, "Student and staff sign in"))))),
+            h("li", null, h("a", { href: "login.html" }, "Student and staff sign in")),
+            h("li", null, h("a", { href: "portal.html#contact" }, "Contact the administration"))))),
       h("div", { class: "wrap footer-note" }, `© ${new Date().getFullYear()} Department of Zoology, Fayoum University`));
   };
 

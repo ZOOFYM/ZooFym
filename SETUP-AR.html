@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دليل تشغيل موقع قسم علم الحيوان</title>
+<style>
+  body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; line-height: 1.9; color: #14243d; max-width: 760px; margin: 0 auto; padding: 1.5rem 1.2rem 4rem; }
+  h1 { font-size: 1.7rem; line-height: 1.4; }
+  h2 { font-size: 1.3rem; margin-top: 2.4rem; border-bottom: 2px solid #d5ae41; padding-bottom: .3rem; }
+  h3 { font-size: 1.05rem; margin-top: 1.6rem; }
+  code, pre { direction: ltr; unicode-bidi: isolate; font-family: Consolas, monospace; background: #eef2f8; border-radius: 4px; }
+  code { padding: .05rem .35rem; font-size: .92em; }
+  pre { text-align: left; padding: .8rem 1rem; overflow-x: auto; line-height: 1.6; }
+  .warn { border-right: 4px solid #a8285f; background: #fbeef4; padding: .7rem 1rem; border-radius: 4px; }
+  li { margin-bottom: .45rem; }
+</style>
+</head>
+<body>
+
+<h1>دليل تشغيل موقع قسم علم الحيوان</h1>
+<p>كلية العلوم، جامعة الفيوم</p>
+
+<h2>أولًا: المعاينة (من غير أي إعداد)</h2>
+<ol>
+  <li>فك الضغط عن الملف.</li>
+  <li>افتح <code>index.html</code> بالمتصفح ودوس <code>Sign in</code>.</li>
+  <li>ادخل برقم حساب وكلمة سر من ملف <code>department-logins.csv</code>: الأدمن رقمه <code>admin</code>، وهيئة التدريس من <code>zoo01</code> لحد <code>zoo48</code>.</li>
+  <li>أول مرة هيطلب منك كلمة سر جديدة. لو حبيت ترجّع كلمات السر الأصلية دوس <code>Reset sample data</code> أعلى الصفحة.</li>
+  <li>علشان تشوف اللي الطالب بيشوفه دوس <code>Enter as a sample student</code>.</li>
+</ol>
+<p class="warn">المعاينة بتحفظ البيانات في متصفحك بس: أي مادة أو محاضرة تضيفها <strong>مش هتظهر لحد تاني</strong>، حتى لو رفعت الموقع على الإنترنت. علشان الكل يشوف نفس البيانات لازم تكمّل خطوات «ثانيًا».</p>
+
+<h2>نظام الحسابات باختصار</h2>
+<ul>
+  <li>مفيش تسجيل مفتوح. القسم هو اللي بيعمل الحساب ويدّي صاحبه <code>Login ID</code> وكلمة سر.</li>
+  <li><strong>الأدمن:</strong> رقم حسابه <code>admin</code>.</li>
+  <li><strong>هيئة التدريس:</strong> أرقام الحسابات جاهزة من <code>zoo01</code> لحد <code>zoo48</code> بنفس ترتيب صفحة <code>People</code> (مكتوبة في <code>assets/js/content.js</code>).</li>
+  <li><strong>الطلبة:</strong> رقم حساب الطالب هو رقمه الجامعي، وبتضيفهم بعدين من ملف Excel.</li>
+  <li>أول مرة أي حد يدخل، الموقع بيطلب منه يغيّر كلمة السر.</li>
+  <li>اللي ينسى كلمة السر، الأدمن يطلّع له واحدة جديدة من <code>Accounts</code> ثم <code>Reset password</code>. مش محتاج إيميل.</li>
+</ul>
+
+<h2>ثانيًا: تشغيل الموقع الحقيقي</h2>
+<p class="warn"><strong>متعمل جاهز (21 ديسمبر 2026):</strong> مشروع <code>zoology-fayoum</code> على Supabase اتعمل، والخطوات 1 و2 و4 و5 خلصت فمتعملهاش تاني. فاضلك: <strong>3</strong> (اقفل التسجيل المفتوح)، و<strong>6</strong> (الرفع)، و<strong>7</strong> (أول دخول).</p>
+<p>محتاج حسابين مجانيين: <code>supabase.com</code> لقاعدة البيانات والملفات، و <code>github.com</code> لاستضافة الموقع. الأفضل تعملهم بإيميل خاص بالقسم مش إيميل شخصي.</p>
+
+<h3>1) إنشاء المشروع على Supabase</h3>
+<ol>
+  <li>من <code>supabase.com</code> اعمل <code>New project</code>.</li>
+  <li>اكتب اسم وكلمة سر لقاعدة البيانات (احفظها عندك)، واختار منطقة في أوروبا.</li>
+  <li>استنى دقيقتين لحد ما المشروع يجهز.</li>
+</ol>
+
+<h3>2) تجهيز قاعدة البيانات</h3>
+<ol>
+  <li>من القائمة افتح <code>SQL Editor</code> وبعدين <code>New query</code>.</li>
+  <li>افتح ملف <code>database/schema.sql</code>، انسخ كل اللي فيه والصقه، ودوس <code>Run</code>.</li>
+  <li>اعمل نفس الخطوة مع <code>database/sample-data.sql</code> (بيضيف المواد التلاتة).</li>
+</ol>
+<p>بعد كده شغّل <code>database/messaging.sql</code> بنفس الطريقة (الشات، التواصل مع الإدارة، الإعلانات). على مشروع الكلية الحالي ده <strong>اتشغّل فعلًا</strong>، فمتعيدوش.</p>
+<p>كل ملف منهم يتشغّل <strong>مرة واحدة</strong> على مشروع جديد. لو كنت شغّلت النسخة القديمة من <code>schema.sql</code> على مشروع قبل كده، متشغّلش الجديدة فوقها: اعمل مشروع جديد، أو اطلب ملف تحديث.</p>
+
+<h3>3) اقفل التسجيل المفتوح</h3>
+<ol>
+  <li>افتح <code>Authentication</code> ثم <code>Sign In / Providers</code>.</li>
+  <li>اقفل <code>Allow new users to sign up</code> واحفظ.</li>
+  <li>سيب مزوّد <code>Email</code> نفسه <strong>شغّال</strong>، لأن الدخول برقم الحساب بيعدّي من خلاله.</li>
+</ol>
+
+<h3>4) فعّل الحسابات</h3>
+<ol>
+  <li>في <code>SQL Editor</code> الصق كل اللي في ملف <code>create-logins.sql</code> ودوس <code>Run</code>.</li>
+  <li>المفروض تظهر النتيجة <code>49</code> (الأدمن و48 من هيئة التدريس)، بنفس كلمات السر اللي في <code>department-logins.csv</code>.</li>
+</ol>
+<p class="warn">الملفين <code>create-logins.sql</code> و <code>department-logins.csv</code> فيهم كلمات سر، وجايينلك <strong>منفصلين</strong> عن ملف الموقع. متحطهمش في مجلد الموقع ومترفعهمش على GitHub.</p>
+
+<h3>5) ربط الموقع بالمشروع</h3>
+<ol>
+  <li>هات <code>Project URL</code> من زرار <code>Connect</code> أعلى صفحة المشروع.</li>
+  <li>هات المفتاح اللي بيبدأ بـ <code>sb_publishable_</code> من <code>Project Settings</code> ثم <code>API Keys</code>.</li>
+  <li>افتح <code>assets/js/config.js</code> بالـ Notepad وحطهم بين علامتي التنصيص:</li>
+</ol>
+<pre>window.ZOO_CONFIG = {
+  supabaseUrl: "https://xxxx.supabase.co",
+  supabaseKey: "sb_publishable_xxxx",
+  maxUploadMB: 50
+};</pre>
+<p class="warn">استخدم مفتاح <strong>publishable</strong> بس. ممنوع تحط في الموقع أي مفتاح <code>secret</code> أو <code>service_role</code> أو كلمة سر قاعدة البيانات، لأن أي حد يقدر يقرا ملفات الموقع.</p>
+
+<h3>6) رفع الموقع على GitHub Pages</h3>
+<ol>
+  <li>على <code>github.com</code> اعمل <code>New repository</code> باسم مثلًا <code>zoology</code> واختاره <code>Public</code>.</li>
+  <li>من <code>Add file</code> ثم <code>Upload files</code> اسحب <strong>محتويات</strong> مجلد الموقع (مش المجلد نفسه)، ودوس <code>Commit changes</code>.</li>
+  <li>افتح <code>Settings</code> ثم <code>Pages</code>، واختار <code>Deploy from a branch</code> ثم فرع <code>main</code> ومجلد <code>/ (root)</code> واحفظ.</li>
+  <li>بعد دقيقة أو اتنين هيظهر رابط الموقع، شكله كده: <code>https://USERNAME.github.io/zoology/</code></li>
+</ol>
+
+<h3>7) أول دخول (ده الاختبار المهم)</h3>
+<ol>
+  <li>افتح رابط الموقع اللي ظهر في الخطوة اللي فاتت، ودوس <code>Sign in</code>.</li>
+  <li>ادخل بـ <code>admin</code> وكلمة سره من <code>department-logins.csv</code>، وبعدين اختار كلمة سر جديدة.</li>
+  <li>لو ظهرت رسالة خطأ بدل لوحة الأدمن، انسخ الرسالة وابعتها قبل ما تكمّل.</li>
+</ol>
+
+<h2>ثالثًا: توزيع الحسابات</h2>
+
+<h3>هيئة التدريس (ابدأ بيهم)</h3>
+<ol>
+  <li>حساباتهم اتعملت في الخطوة 4، فمش محتاج تدوس <code>Create 48 staff logins</code>.</li>
+  <li>سلّم كل عضو رقم حسابه وكلمة سره هو بس من <code>department-logins.csv</code>، ومتبعتش الملف كله لحد.</li>
+  <li>من <code>Courses</code> دوس <code>Edit</code> على كل مادة وعلّم على المدرّسين بتوعها. من غير الخطوة دي مش هيقدروا يرفعوا حاجة.</li>
+</ol>
+
+<h3>الطلبة (بعدين)</h3>
+<ol>
+  <li>من <code>New logins</code> نزّل <code>Download template</code>.</li>
+  <li>املاه بالأعمدة <code>name, number, level</code> واحفظه <code>CSV UTF-8</code>.</li>
+  <li>ارفعه، وبعدين دوس <code>Download list</code> ووزّع كلمات السر.</li>
+</ol>
+<p>لو طالب أو عضو جديد لوحده، استخدم خانة <code>One person</code>.</p>
+
+<h2>إضافة وحذف المواد (من حساب الأدمن)</h2>
+<ul>
+  <li>افتح <code>Courses</code> (أو دوس <code>Add or delete courses</code> في الصفحة الرئيسية).</li>
+  <li><code>Add course</code>: اكتب الاسم والمستوى والوصف والموضوعات، وعلّم على المدرّسين، ودوس <code>Save course</code>. المادة بتظهر في الصفحة الرئيسية على طول.</li>
+  <li><code>Delete</code>: بيمسح المادة <strong>وكل محاضراتها وكويزاتها ونتايجها</strong>، ومفيش رجوع. صدّر النتايج الأول. حصصها في الجدول <strong>مش</strong> بتتمسح معاها، فامسحها من <code>Timetable</code>.</li>
+</ul>
+
+<h2>الصور</h2>
+<ul>
+  <li><strong>في أسئلة الكويز:</strong> في كل سؤال فيه <code>Picture (optional)</code>. الطالب مش بيشوف الصورة غير لما يبدأ الكويز.</li>
+  <li><strong>في المحاضرات:</strong> ارفع صورة من <code>File or picture</code>، وهتظهر مصغّرة وتكبر بالضغط.</li>
+  <li><strong>صور هيئة التدريس:</strong> كل عضو يضيف صورته من <code>Account</code>، وبتظهر جنب اسمه في صفحة <code>People</code> العامة.</li>
+</ul>
+
+<h2>الاستخدام اليومي للدكتور</h2>
+<ul>
+  <li><code>Lectures</code>: رفع ملف (لحد 50 ميجا) أو إضافة رابط.</li>
+  <li><code>Quizzes</code>: كتابة الأسئلة أو استيرادها من Excel (نزّل <code>Download template</code> الأول). الصور بتتضاف لكل سؤال بعد الاستيراد. علّم <code>Published</code> علشان الطلبة يشوفوه.</li>
+  <li>لو حددت ميعاد قفل للكويز، الإجابات الصح بتظهر للطلبة بعده بس. من غير ميعاد بتظهر لكل طالب أول ما يسلّم.</li>
+  <li><code>Results</code>: الدرجات وتحليل كل سؤال، وتصديرها لـ Excel، والسماح بإعادة المحاولة.</li>
+</ul>
+
+<h2>الرسائل والتواصل مع الإدارة والإعلانات</h2>
+<ul>
+  <li><code>Messages</code> (للدكاترة والأدمن بس): محادثة بين اتنين أو مجموعة. الرسائل بتوصل فورًا، ولو النت ضعيف بتتحدّث كل كام ثانية.</li>
+  <li>الأدمن <strong>مش بيتضاف لمحادثات غيره ومش بيقدر يقراها</strong>. اللي بينضم لمجموعة بيشوف الرسائل من وقت انضمامه بس.</li>
+  <li><code>Contact administration</code> (لأي حد مسجّل دخول): طلب بعنوان وتصنيف، والأدمن بيرد عليه جوه نفس المحادثة. الحد 10 طلبات جديدة في اليوم لكل شخص.</li>
+  <li>الأدمن يدير الطلبات من <code>Administration</code> ثم <code>Support inbox</code>، ويكتب الإعلانات من <code>Announcements</code> (للكل، أو للدكاترة بس، أو للطلبة بس، مع تثبيت).</li>
+</ul>
+
+<h2>اتأكد بنفسك قبل ما تدّي الرابط للطلبة</h2>
+<ol>
+  <li>اعمل حساب طالب تجريبي من <code>One person</code>، وادخل بيه وغيّر كلمة السر.</li>
+  <li>من حساب دكتور ارفع ملف PDF وصورة، واعمل كويز فيه سؤال بصورة.</li>
+  <li>من حساب الطالب افتح الملفات وحل الكويز، وشوف الدرجة في <code>Results</code>.</li>
+  <li>من حسابين دكاترة ابعت رسالة مباشرة وإنشئ مجموعة، وتأكد إن الرسالة بتوصل للتاني.</li>
+  <li>ابعت طلب من <code>Contact administration</code> وردّ عليه من حساب الأدمن.</li>
+  <li>جرّب الموقع من موبايل.</li>
+</ol>
+
+<h2>تعديل المحتوى</h2>
+<ul>
+  <li><code>assets/js/content.js</code>: نص "عن القسم"، وبيانات الاتصال، ووصف المواد وموضوعاتها، وأسماء أعضاء هيئة التدريس وأرقام حساباتهم.</li>
+  <li>مستوى وكود كل مادة بعد التشغيل بيتعدّلوا من لوحة الأدمن في <code>Courses</code>.</li>
+  <li><code>assets/js/preview-logins.js</code>: بيشغّل الحسابات في المعاينة بس (فيه بصمة مشفّرة لكل كلمة سر، مش كلمة السر نفسها). بعد ما تربط Supabase تقدر تمسحه.</li>
+  <li><code>assets/img/</code>: اللوجوهات. استبدلها بنسخ أعلى دقة بنفس الأسماء لو متاحة.</li>
+</ul>
+
+<h2>حدود الخطة المجانية</h2>
+<ul>
+  <li>1 جيجا للملفات، و500 ميجا لقاعدة البيانات، و5 جيجا تنزيل في الشهر. مثلًا 200 طالب × 5 محاضرات × 5 ميجا = 5 جيجا، فالملفات الكبيرة والفيديوهات حطها روابط (Google Drive أو YouTube). الصور بتتصغّر تلقائيًا قبل الرفع.</li>
+  <li><strong>دخول دفعة كاملة مرة واحدة:</strong> Supabase بيحدد عدد محاولات الدخول من نفس الشبكة (الإعداد الافتراضي 150 طلب كل 5 دقايق، وأقصى دفعة 30). طلبة على واي فاي الكلية ممكن يشتركوا في نفس العنوان، فخليهم يسجلوا دخول قبل الكويز، أو ارفع الحد من <code>Authentication</code> ثم <code>Rate Limits</code>.</li>
+  <li>المشروع <strong>بيتوقف مؤقتًا لو محدش استخدمه أسبوع</strong> (زي الإجازة). تشغّله تاني من لوحة Supabase.</li>
+  <li>مفيش نسخ احتياطي تلقائي، فصدّر النتائج أول بأول واحتفظ بأصل المحاضرات عندك.</li>
+</ul>
+
+</body>
+</html>

@@ -7,6 +7,8 @@
     [/failed to fetch|networkerror/i, "Cannot reach the server. Check your internet connection."],
     [/row-level security|permission denied/i, "You do not have permission to do this."],
     [/duplicate key/i, "This already exists."],
+    [/violates check constraint "announcements_title_check"/i, "Write a title of up to 140 characters."],
+    [/violates check constraint "announcements_body_check"/i, "The text can have up to 2000 characters."],
     [/rate limit|too many requests/i, "Too many sign-ins from this network just now. Wait a few minutes and try again."],
     [/different from the old/i, "Choose a password different from the old one."],
     [/payload too large|exceeded the maximum/i, "The file is too large."]
@@ -163,6 +165,64 @@
       async timetableAdd(rows) { await q(sb.from("timetable_entries").insert(rows)); },
       async timetableDelete(id) { await q(sb.from("timetable_entries").delete().eq("id", id).select().single()); },
 
+      /* ----- staff chat (every change goes through a database function) ----- */
+      async staffDirectory() { return rpc("staff_directory"); },
+      async chatInbox() { return rpc("chat_inbox"); },
+      async chatMessages(convId) {
+        const rows = await q(sb.from("messages").select("*").eq("conversation_id", convId).order("created_at", { ascending: false }).limit(200));
+        return rows.reverse();
+      },
+      async chatMembers(convId) { return rpc("chat_members", { p_conv: convId }); },
+      async chatStartDirect(otherId) { return rpc("chat_start_direct", { p_other: otherId }); },
+      async chatCreateGroup(title, members) { return rpc("chat_create_group", { p_title: title, p_members: members }); },
+      async chatAddMembers(convId, members) { await rpc("chat_add_members", { p_conv: convId, p_members: members }); },
+      async chatLeave(convId) { await rpc("chat_leave", { p_conv: convId }); },
+      async chatSend(convId, body) { return rpc("chat_send", { p_conv: convId, p_body: body }); },
+      async chatRemove(messageId) { await rpc("chat_remove_message", { p_msg: messageId }); },
+      async chatMarkRead(convId) { await rpc("chat_mark_read", { p_conv: convId }); },
+      // new messages arrive here at once; pages also check every few seconds in case this connection drops
+      chatSubscribe(callback) {
+        try {
+          const channel = sb.channel("zoo-chat-" + crypto.randomUUID())
+            .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => callback())
+            .subscribe();
+          return () => { try { sb.removeChannel(channel); } catch { /* already closed */ } };
+        } catch (e) { console.warn(e); return () => {}; }
+      },
+
+      /* ----- contact the administration ----- */
+      async supportList() {
+        const me = await this.me();
+        const rows = await q(sb.from("support_requests").select("*").order("updated_at", { ascending: false }));
+        if (!me || me.role !== "admin" || !rows.length) return rows;
+        const people = await q(sb.from("profiles").select("id, full_name, role, login_id, student_no, level").in("id", [...new Set(rows.map((r) => r.user_id))]));
+        const byId = new Map(people.map((x) => [x.id, x]));
+        return rows.map((r) => ({ ...r, requester: byId.get(r.user_id) }));
+      },
+      async supportThread(requestId) {
+        return q(sb.from("support_messages").select("*").eq("request_id", requestId).order("created_at", { ascending: true }));
+      },
+      async supportCreate({ category, subject, body }) { return rpc("support_create", { p_category: category, p_subject: subject, p_body: body }); },
+      async supportReply(requestId, body) { await rpc("support_reply", { p_request: requestId, p_body: body }); },
+      async supportSetStatus(requestId, status) { await rpc("support_set_status", { p_request: requestId, p_status: status }); },
+      async supportMarkRead(requestId) { await rpc("support_mark_read", { p_request: requestId }); },
+
+      /* ----- announcements ----- */
+      async announcements() {
+        return q(sb.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }));
+      },
+      async announcementSave(a) {
+        const row = { title: String(a.title || "").trim(), body: String(a.body || "").trim(), audience: a.audience || "all", pinned: Boolean(a.pinned) };
+        if (a.id) await q(sb.from("announcements").update(row).eq("id", a.id).select().single());
+        else await q(sb.from("announcements").insert(row));
+      },
+      async announcementRemove(id) { await q(sb.from("announcements").delete().eq("id", id).select().single()); },
+
+      async pendingCount() {
+        const { count, error } = await sb.from("profiles").select("id", { count: "exact", head: true }).eq("status", "pending");
+        if (error) throw new Error(error.message);
+        return count || 0;
+      },
       async users() { return q(sb.from("profiles").select("*").order("created_at", { ascending: false })); },
       async updateUser(id, changes) { await rpc("admin_update_user", { p_user: id, p_changes: changes }); },
       async assignments() { return q(sb.from("course_instructors").select("*")); },

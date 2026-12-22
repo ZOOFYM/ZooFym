@@ -3,25 +3,6 @@
   const views = Z.views.student;
   const byId = (courses) => new Map(courses.map((c) => [c.id, c]));
 
-  views.overview = async (view, { api, me }) => {
-    const [courses, materials, quizzes, attempts, timetable] = await Promise.all(
-      [api.courses(), api.materials(), api.quizzes(), api.myAttempts(), api.timetable()]);
-    const course = byId(courses);
-    const todo = quizzes.filter((q) => ["open", "progress"].includes(Z.quizState(q, attempts.find((a) => a.quiz_id === q.id)).key));
-    const today = (new Date().getDay() + 1) % 7;   // the list starts on Saturday
-    const classes = timetable.filter((e) => e.day === today && e.level === (me.level || 1));
-    view.append(
-      h("h1", null, "Welcome, " + me.full_name.split(" ")[0]),
-      h("h2", null, "Quizzes waiting for you"),
-      todo.length ? h("ul", { class: "list" }, todo.map((q) => Z.quizItem(q, attempts.find((a) => a.quiz_id === q.id), course.get(q.course_id), true)))
-        : Z.empty("You have no open quizzes."),
-      h("h2", null, "Latest lectures"),
-      materials.length ? h("ul", { class: "list" }, materials.slice(0, 5).map((m) => Z.materialItem(m, course.get(m.course_id))))
-        : Z.empty("No lectures have been uploaded yet."),
-      h("h2", null, "Today's classes"),
-      classes.length ? Z.timetableView(classes) : Z.empty("No classes today."));
-  };
-
   views.lectures = async (view, { api }) => {
     const [courses, materials] = await Promise.all([api.courses(), api.materials()]);
     const course = byId(courses);

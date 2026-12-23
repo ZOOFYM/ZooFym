@@ -2,6 +2,24 @@
   const Z = window.Zoo, h = Z.h;
   const host = Z.$("#course");
 
+  /* What the programme document says about this course, matched by its code. */
+  function programmeDetails(course) {
+    const K = window.ZOO_CURRICULUM, c = K && course.code && K.byCode(course.code);
+    if (!c) return null;
+    const m = c.marks;
+    const rows = [
+      ["Programme", K.programme],
+      ["Type", c.kind === "core" ? "Compulsory" : c.pool + " elective"],
+      ["Weekly hours", c.theory == null ? "Not listed" : c.theory + " lecture" + (c.theory === 1 ? "" : "s") + (c.practical ? " + " + c.practical + " practical" : "")],
+      ["Credit hours", String(c.credits)],
+      ["Prerequisite", c.prereq || "None"],
+      m && ["Marks out of 100", "Final exam " + m.theory + ", continuous " + m.coursework + ", midterm " + m.midterm + (m.practical ? ", practical " + m.practical : "") + ", oral " + m.oral]
+    ].filter(Boolean);
+    return h("div", { class: "course-facts" }, h("h2", null, "In the study plan"),
+      h("dl", null, rows.map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v)))),
+      h("p", null, h("a", { href: "studyplan.html" }, "See the whole study plan")));
+  }
+
   async function show() {
     const courses = await Z.publicCourses();
     const course = courses.find((c) => c.slug === Z.param("c"));
@@ -23,8 +41,10 @@
           h("figcaption", null, Z.specimenCaption(course.specimen))))),
       h("div", { class: "wrap course-body" },
         work,
-        h("aside", null, h("h2", null, "Indicative topics"),
-          h("ul", { class: "topics" }, (course.topics || []).map((t) => h("li", null, t)))))));
+        h("aside", null,
+          programmeDetails(course),
+          (course.topics || []).length ? h("div", null, h("h2", null, "Indicative topics"),
+            h("ul", { class: "topics" }, course.topics.map((t) => h("li", null, t)))) : null))));
 
     const api = await Z.ready;
     const me = await api.me();

@@ -14,6 +14,21 @@ window.ZOO_CONTENT = {
     { name: "Chemistry, Entomology and Environmental Health", active: false }
   ],
 
+  /* Current university and faculty leadership. Check these names again when a new decree is announced. */
+  leadership: {
+    checked: "23 December 2026",
+    president: {
+      role: "President of Fayoum University", name: "Prof. Mona Hassan Soliman Hassan", arabic: "أ.د. منى حسن سليمان حسن",
+      note: "Appointed by presidential decree, announced by the Minister of Higher Education on 1 December 2026. She is the first woman to lead the university.",
+      source: "https://www.masrawy.com/news/news_regions/details/2026/12/1/3087472/"
+    },
+    dean: {
+      role: "Dean of the Faculty of Science", name: "Prof. Ashraf Mohamed Mohamed Eissa", arabic: "أ.د. أشرف محمد محمد عيسى",
+      note: "Appointed by presidential decree, announced on 20 November 2025.",
+      source: "https://www.fayoum.edu.eg/ar/News/Details/319"
+    }
+  },
+
   contact: {
     address: "Department of Zoology, Faculty of Science, Fayoum University, Fayoum, Egypt",
     phone: "",   // add the department phone number
@@ -26,8 +41,8 @@ window.ZOO_CONTENT = {
   courses: [
     {
       slug: "cell-histology",
-      title: "Cell Biology and Histology",
-      level: 1,
+      title: "Cell and Animal Tissues",
+      code: "Zoo101", level: 1, term: 1, credit_hours: 2,
       accent: "eosin",
       specimen: "tissue",
       summary: "The structure and function of the cell, and how cells are organised into the basic tissues of the animal body.",
@@ -46,8 +61,8 @@ window.ZOO_CONTENT = {
     },
     {
       slug: "invertebrates-1",
-      title: "Invertebrates I",
-      level: null,
+      title: "Invertebrates (1)",
+      code: "Zoo102", level: 1, term: 2, credit_hours: 2,
       accent: "alcian",
       specimen: "medusa",
       summary: "The diversity, body plans and classification of invertebrate animals, from protozoans to segmented worms.",
@@ -63,8 +78,8 @@ window.ZOO_CONTENT = {
     },
     {
       slug: "physiology",
-      title: "Physiology",
-      level: null,
+      title: "Animal Physiology (1)",
+      code: "Zoo104", level: 1, term: 2, credit_hours: 2,
       accent: "green",
       specimen: "nerve",
       summary: "How the body's organ systems work, and how animals keep their internal environment stable.",

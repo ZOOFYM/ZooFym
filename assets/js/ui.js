@@ -182,12 +182,12 @@
   /* Same two-tier header as the portal: a thin university strip above the department bar. */
   const NAV = [
     ["home", "Home", "index.html"],
-    ["programmes", "Programmes", "index.html#programmes"],
+    ["studyplan", "Study plan", "studyplan.html"],
     ["courses", "Courses", "index.html#courses"],
     ["timetable", "Timetable", "timetable.html"],
+    ["guide", "Student guide", "guide.html"],
     ["people", "Academic staff", "people.html"],
-    ["publications", "Publications", "publications.html"],
-    ["about", "About", "index.html#about"]
+    ["publications", "Publications", "publications.html"]
   ];
 
   Z.renderHeader = function (user) {
@@ -236,7 +236,7 @@
             h("img", { src: "assets/img/fayoum-university.png", alt: "Fayoum University", width: 115, height: 44 }),
             h("img", { src: "assets/img/faculty-of-science.png", alt: "Faculty of Science", width: 44, height: 44 }))),
         h("div", null, h("h2", null, "The department"),
-          list([["About the department", "index.html#about"], ["Programmes", "index.html#programmes"], ["Courses", "index.html#courses"], ["Academic staff", "people.html"], ["Scientific publications", "publications.html"], ["Weekly timetable", "timetable.html"]])),
+          list([["About the department", "index.html#about"], ["Programmes", "index.html#programmes"], ["Study plan", "studyplan.html"], ["Courses", "index.html#courses"], ["Student guide", "guide.html"], ["Academic staff", "people.html"], ["Scientific publications", "publications.html"], ["Weekly timetable", "timetable.html"]])),
         h("div", null, h("h2", null, "Students and staff"),
           list([["Sign in to the portal", "login.html"], ["Contact the administration", "portal.html#contact"], ["Fayoum University website", c.website, true]])),
         h("div", null, h("h2", null, "Contact"),
@@ -248,7 +248,7 @@
 
   /* ---------- Start-up ---------- */
   /* Bump this (and the ?v= in the pages) whenever files change, so browsers do not keep old copies. */
-  Z.version = "20261223b";
+  Z.version = "20261223c";
   const loadScript = (src) => new Promise((res, rej) => {
     const s = h("script", { src: /^assets\//.test(src) ? src + "?v=" + Z.version : src });
     s.onload = res;

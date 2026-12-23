@@ -19,8 +19,11 @@
   const staffCount = C.people.reduce((n, g) => n + g.members.length, 0);
   const tiles = (signedIn) => [
     ["user", signedIn ? "My portal" : "Portal sign in", "Lectures, quizzes and messages", signedIn ? "portal.html" : "login.html"],
+    ["flask", "Programmes", "Which programmes are active", "#programmes"],
+    ["layers", "Study plan", "Every course by level and term", "studyplan.html"],
     ["book", "Courses", "What each course covers", "#courses"],
     ["calendar", "Timetable", "The weekly schedule by level", "timetable.html"],
+    ["quiz", "Student guide", "Your rights, duties and the rules", "guide.html"],
     ["users", "Academic staff", staffCount + " members of the department", "people.html"],
     ["paper", "Publications", "Research articles, newest first", "publications.html"],
     ["support", "Contact us", "Ask the site administrators", "portal.html#contact"]
@@ -45,10 +48,13 @@
   ].filter(Boolean).map(([n, label]) => h("div", null, h("dt", null, String(n)), h("dd", null, label))));
   drawFacts();
 
+  const PAGE = 9;
   Z.publicCourses().then((courses) => {
     facts.courses = courses.length; drawFacts();
-    if (!courses.length) return Z.clear(Z.$("#course-list")).append(Z.empty("No courses yet."));
-    Z.clear(Z.$("#course-list")).append(...courses.map((c) => {
+    const list = Z.$("#course-list"), bar = Z.$("#course-levels");
+    if (!courses.length) return Z.clear(list).append(Z.empty("No courses yet."));
+    const state = { level: "all", all: false };
+    const card = (c) => {
       const href = "course.html?c=" + encodeURIComponent(c.slug);
       return h("article", { class: "course-card", "data-accent": c.accent },
         h("div", { class: "course-thumb", "aria-hidden": "true" }, Z.specimen(c.specimen)),
@@ -56,7 +62,19 @@
         h("h3", null, h("a", { href }, c.title)),
         h("p", { class: "course-summary" }, c.summary),
         h("a", { class: "card-link", href }, "Open course"));
-    }));
+    };
+    const draw = () => {
+      const shown = courses.filter((c) => state.level === "all" || String(c.level) === state.level);
+      const part = state.all ? shown : shown.slice(0, PAGE);
+      Z.clear(list).append(...part.map(card));
+      if (shown.length > part.length) list.append(h("p", { class: "course-more" },
+        h("button", { type: "button", class: "btn", onclick: () => { state.all = true; draw(); } }, "Show all " + shown.length + " courses")));
+      Z.clear(bar).append(...[["all", "All levels"], ["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"], ["4", "Level 4"]]
+        .filter(([v]) => v === "all" || courses.some((c) => String(c.level) === v))
+        .map(([v, label]) => h("button", { type: "button", class: "chip", "aria-pressed": String(state.level === v),
+          onclick: () => { state.level = v; state.all = false; draw(); } }, label)));
+    };
+    draw();
   });
 
   /* ---------- classes today (the timetable is public) ---------- */

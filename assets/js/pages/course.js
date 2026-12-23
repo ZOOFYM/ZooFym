@@ -30,15 +30,16 @@
     }
     document.title = course.title + " | Department of Zoology";
     const work = h("div", null, h("p", { class: "muted" }, "Loading lectures and quizzes…"));
-    Z.clear(host).append(h("div", { "data-accent": course.accent },
+    const logo = Z.courseLogo(course);
+    Z.clear(host).append(h("div", { "data-accent": Z.courseAccent(course) },
       h("div", { class: "page-head" }, h("div", { class: "wrap course-head" },
         h("div", null,
           h("h1", null, course.title),
           Z.courseMeta(course) && h("p", { class: "course-meta" }, Z.courseMeta(course)),
           h("p", null, course.summary)),
         h("figure", { class: "scope" },
-          h("div", { class: "scope-field" }, Z.specimen(course.specimen)),
-          h("figcaption", null, Z.specimenCaption(course.specimen))))),
+          h("div", { class: "scope-field" }, logo || Z.specimen(course.specimen)),
+          h("figcaption", null, logo ? "Course emblem: " + Z.courseLogoAlt(course).replace(/^./, (m) => m.toLowerCase()) : Z.specimenCaption(course.specimen))))),
       h("div", { class: "wrap course-body" },
         work,
         h("aside", null,

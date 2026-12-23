@@ -13,8 +13,12 @@
     const slug = linkFor(c.code);
     return slug ? h("a", { href: "course.html?c=" + encodeURIComponent(slug) }, c.title) : c.title;
   }
+  /* the emblem of a Zoology or Entomology course; other rows get a blank of the same size so the codes line up */
+  const codeCell = (c) => h("span", { class: "plan-code" },
+    Z.courseLogo(c, { compact: true }) || h("span", { class: "plan-ico", "aria-hidden": "true" }),
+    h("strong", null, c.code));
   const row = (c, withType) => [
-    h("strong", null, c.code),
+    codeCell(c),
     nameCell(c),
     h("span", { title: hoursTitle }, hours(c)),
     String(c.credits),
@@ -62,7 +66,7 @@
       view.append(h("p", { class: "pub-count", "aria-live": "polite" }, found.length + (found.length === 1 ? " course matches" : " courses match") + " “" + state.q + "”."));
       if (!found.length) { view.append(Z.empty("No course matches. Try a code such as Zoo201 or a word from the title.")); return; }
       view.append(Z.table(["Code", "Course", "Level", "Term", "Hours a week", "Credit hours", "Prerequisite", "Type"],
-        found.map((c) => [h("strong", null, c.code), nameCell(c), String(c.level), String(c.term), h("span", { title: hoursTitle }, hours(c)), String(c.credits), c.prereq || "–", kindBadge(c)])));
+        found.map((c) => [codeCell(c), nameCell(c), String(c.level), String(c.term), h("span", { title: hoursTitle }, hours(c)), String(c.credits), c.prereq || "–", kindBadge(c)])));
       return;
     }
     view.append(termPanel(state.level, 1), termPanel(state.level, 2));

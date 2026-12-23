@@ -248,7 +248,7 @@
 
   /* ---------- Start-up ---------- */
   /* Bump this (and the ?v= in the pages) whenever files change, so browsers do not keep old copies. */
-  Z.version = "20261223c";
+  Z.version = "20261223e";
   const loadScript = (src) => new Promise((res, rej) => {
     const s = h("script", { src: /^assets\//.test(src) ? src + "?v=" + Z.version : src });
     s.onload = res;
@@ -278,6 +278,17 @@
       return await api.courses();
     } catch (e) { console.warn(e); }
     return C.courses.map((c, i) => ({ ...c, id: c.slug, sort: i }));
+  };
+
+  /* The emblem of a course: its own drawing when its code is known, otherwise null (callers then use the specimen picture). */
+  Z.courseAccent = (c) => (window.ZOO_LOGOS && c.code && window.ZOO_LOGOS.accent(c.code)) || c.accent;
+  Z.courseLogoAlt = (c) => (window.ZOO_LOGOS && c.code && window.ZOO_LOGOS.alt(c.code)) || "";
+  Z.courseLogo = (c, opts) => {
+    const markup = window.ZOO_LOGOS && c.code ? window.ZOO_LOGOS.svg(c.code, { title: c.title, compact: Boolean(opts && opts.compact) }) : null;
+    if (!markup) return null;
+    const t = document.createElement("template");
+    t.innerHTML = markup;
+    return t.content.firstElementChild;
   };
 
   Z.renderHeader(null);

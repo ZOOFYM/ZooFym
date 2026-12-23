@@ -56,8 +56,8 @@
     const state = { level: "all", all: false };
     const card = (c) => {
       const href = "course.html?c=" + encodeURIComponent(c.slug);
-      return h("article", { class: "course-card", "data-accent": c.accent },
-        h("div", { class: "course-thumb", "aria-hidden": "true" }, Z.specimen(c.specimen)),
+      return h("article", { class: "course-card", "data-accent": Z.courseAccent(c) },
+        h("div", { class: "course-thumb", "aria-hidden": "true" }, Z.courseLogo(c) || Z.specimen(c.specimen)),
         h("p", { class: "course-meta" }, Z.courseMeta(c) || "\u00a0"),
         h("h3", null, h("a", { href }, c.title)),
         h("p", { class: "course-summary" }, c.summary),

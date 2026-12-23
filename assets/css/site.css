@@ -603,6 +603,7 @@ dialog.modal::backdrop { background: #0b2545b3; }
 .pub-more { color: var(--hema); font-size: .9rem; }
 .pub-cite { font-size: .93rem; }
 .pub-cite .badge { margin-left: .6rem; }
+.pub-cite .badge-src { background: var(--green-tint); color: var(--green); }
 .pub-links { font-size: .88rem; }
 .pub-links a + a { margin-left: 1rem; }
 .pub-note { margin: 2rem 0 3rem; padding: 1.4rem 1.6rem; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }

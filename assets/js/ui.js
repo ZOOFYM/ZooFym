@@ -248,7 +248,7 @@
 
   /* ---------- Start-up ---------- */
   /* Bump this (and the ?v= in the pages) whenever files change, so browsers do not keep old copies. */
-  Z.version = "20261223a";
+  Z.version = "20261223b";
   const loadScript = (src) => new Promise((res, rej) => {
     const s = h("script", { src: /^assets\//.test(src) ? src + "?v=" + Z.version : src });
     s.onload = res;

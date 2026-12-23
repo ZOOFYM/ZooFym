@@ -3,19 +3,28 @@
   const host = Z.$("#pubs");
   const DATA = window.ZOO_PUBLICATIONS || { items: [], meta: {} };
 
+  /* Where a record came from: PubMed by default, or the "src" tag of the record. */
+  const SOURCES = {
+    ekb: "Egyptian Knowledge Bank journal",
+    crossref: "Crossref"
+  };
+
   /* Staff lookup: id -> { id, en, rank, page } */
   const staff = {};
   C.people.forEach((g) => g.members.forEach((p) => { staff[p.id] = Object.assign({ rank: g.rank }, p); }));
 
   /* Prepare records once: sort newest first, count papers per member, build a search string. */
   const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  /* PubMed records have a numeric id (the PMID); records from other sources have ids like "doi:10.1234/x". */
+  const isPmid = (r) => /^\d+$/.test(String(r.id));
+  const pmidNum = (r) => (isPmid(r) ? Number(r.id) : 0);
   const items = DATA.items.slice().sort((a, b) =>
-    (b.y - a.y) || (b.m - a.m) || (b.d - a.d) || (Number(b.id) - Number(a.id)));
+    (b.y - a.y) || ((b.m || 0) - (a.m || 0)) || ((b.d || 0) - (a.d || 0)) || (pmidNum(b) - pmidNum(a)) || String(a.id).localeCompare(String(b.id)));
   const counts = {};
   items.forEach((r) => {
     r.members = Array.from(new Set(Object.values(r.me)));
     r.members.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
-    r.hay = fold([r.t, r.j, r.y, r.au.join(" "), r.members.map((id) => staff[id] && staff[id].en).join(" ")].join(" "));
+    r.hay = fold([r.t, r.j, r.y, r.au.join(" "), (r.src && SOURCES[r.src]) || "", r.members.map((id) => staff[id] && staff[id].en).join(" ")].join(" "));
   });
   const memberIds = Object.keys(counts).filter((id) => staff[id])
     .sort((a, b) => (counts[b] - counts[a]) || staff[a].en.localeCompare(staff[b].en));
@@ -77,10 +86,11 @@
     return h("li", { class: "pub" },
       h("h3", { class: "pub-title" }, r.doi ? h("a", { href: doiUrl(r), target: "_blank", rel: "noopener" }, r.t) : r.t),
       authorLine(r),
-      h("p", { class: "pub-cite" }, citation(r), r.type && h("span", { class: "badge" }, r.type)),
+      h("p", { class: "pub-cite" }, citation(r), r.type && h("span", { class: "badge" }, r.type),
+        r.src && SOURCES[r.src] && h("span", { class: "badge badge-src", title: "This record is not in PubMed. Its details were checked against Crossref." }, SOURCES[r.src])),
       h("p", { class: "pub-links" },
         r.doi && h("a", { href: doiUrl(r), target: "_blank", rel: "noopener" }, "DOI"),
-        h("a", { href: pubmedUrl(r), target: "_blank", rel: "noopener" }, "PubMed"),
+        isPmid(r) && h("a", { href: pubmedUrl(r), target: "_blank", rel: "noopener" }, "PubMed"),
         r.pmc && h("a", { href: "https://pmc.ncbi.nlm.nih.gov/articles/" + r.pmc + "/", target: "_blank", rel: "noopener" }, "Free full text")));
   }
 
@@ -159,7 +169,8 @@
       summary, person, list,
       h("aside", { class: "pub-note" },
         h("h2", null, "About this list"),
-        h("p", null, "Bibliographic data come from PubMed (US National Library of Medicine). An article is listed when its author list names a member of this department with a Zoology Department, Fayoum University affiliation. Journals that PubMed does not index, such as many regional journals, books and theses, are not shown here yet."),
+        h("p", null, "Most records come from PubMed (US National Library of Medicine). A PubMed article is listed when its author list names a member of this department with a Zoology Department, Fayoum University affiliation."),
+        h("p", null, "Papers in journals that PubMed does not index, such as the Egyptian Knowledge Bank journals, come from Crossref. They were found through the publication lists on the members' university profile pages. Each one was matched to its Crossref record, and one of its authors had to be a member of this department. These records carry a source label instead of a PubMed link. Older papers in regional journals that have no DOI, books and theses are not shown here yet."),
         h("p", null, "For a member's complete record, use the links under their name: the university profile, Google Scholar, ResearchGate and ORCID.",
           retrieved && " Last updated " + Z.date(retrieved.toISOString()) + ".")));
     readHash(); update();

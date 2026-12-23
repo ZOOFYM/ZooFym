@@ -1,7 +1,7 @@
 // The research assistant: PubMed search + AI writing + citation checking.
 // Every reference the user sees is built from PubMed's own record, never typed by the AI.
 import { PubMed, PubMedError, publicRef, type PublicRef, type Rec } from "./pubmed.ts";
-import { extractJson, LlmError, makeLlm } from "./llm.ts";
+import { extractJson, LlmError, makeLlm, type Provider } from "./llm.ts";
 import { citedIn, convertMarkers, stripMarkers, trimToSentence } from "./cites.ts";
 import * as P from "./prompts.ts";
 
@@ -10,6 +10,18 @@ export interface Deps {
   fetch: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+}
+
+/** Which AI service the secrets select, its key and the model names to try (the first one that exists is used). */
+export function aiSetup(env: (name: string) => string | undefined): { provider: Provider; key: string; write: string[]; fast: string[] } {
+  const gemini = env("GEMINI_API_KEY") || "", claude = env("ANTHROPIC_API_KEY") || "";
+  const want = (env("AI_PROVIDER") || "").toLowerCase();
+  const provider: Provider = want === "gemini" || want === "anthropic" ? want : gemini ? "gemini" : "anthropic";
+  const key = provider === "gemini" ? gemini : claude;
+  const one = (name: string, fallback: string[]) => (env(name) ? [env(name) as string] : fallback);
+  return provider === "gemini"
+    ? { provider, key, write: one("AI_MODEL_WRITE", ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite"]), fast: one("AI_MODEL_FAST", ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]) }
+    : { provider, key, write: one("AI_MODEL_WRITE", ["claude-sonnet-5-5"]), fast: one("AI_MODEL_FAST", ["claude-haiku-5-5"]) };
 }
 
 const CORS = {
@@ -111,17 +123,18 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   };
 
   try {
-    const configured = Boolean(env("ANTHROPIC_API_KEY"));
+    const setup = aiSetup(env);
+    const configured = Boolean(setup.key);
     if (action === "status") {
       const row = ((await rpc("ai_status", {})) as { daily: number; used: number; remaining: number }[])[0];
-      return json(200, { ok: true, configured, ...row });
+      return json(200, { ok: true, configured, provider: configured ? setup.provider : null, ...row });
     }
 
     /* what each action costs, checked before anything is spent */
     const cost = action === "ask" ? (input.length === "detailed" ? 2 : 1)
       : action === "review_plan" ? 3 : action === "review_section" ? 2 : action === "review_abstract" ? 1 : 0;
     if (!cost) throw new HttpError(400, "bad_action", "Unknown request.");
-    if (!configured) throw new HttpError(503, "not_configured", "The AI part of the assistant is not switched on yet. The administrator needs to add the secret ANTHROPIC_API_KEY in Supabase > Edge Functions > Secrets.");
+    if (!configured) throw new HttpError(503, "not_configured", "The AI part of the assistant is not switched on yet. The administrator needs to add the secret GEMINI_API_KEY (or ANTHROPIC_API_KEY) in Supabase > Edge Functions > Secrets.");
 
     const ctx = makeContext(deps, elapsed, req.signal);
     const left = (await rpc("ai_take", { p_credits: cost })) as number;
@@ -158,12 +171,23 @@ interface Ctx {
 }
 function makeContext(deps: Deps, elapsed: () => number, signal: AbortSignal): Ctx {
   const env = deps.env;
-  const complete = makeLlm({ fetch: deps.fetch, apiKey: env("ANTHROPIC_API_KEY") || "", sleep: deps.sleep });
-  const models = { write: env("AI_MODEL_WRITE") || "claude-sonnet-5-5", fast: env("AI_MODEL_FAST") || "claude-haiku-5-5" };
+  const setup = aiSetup(env);
+  const complete = makeLlm({ fetch: deps.fetch, provider: setup.provider, apiKey: setup.key, sleep: deps.sleep });
+  const models = { write: setup.write, fast: setup.fast };
+  const dead = new Set<string>();   // model names the service said it does not have
   const pm = new PubMed({ fetch: deps.fetch, apiKey: env("NCBI_API_KEY"), email: env("NCBI_EMAIL"), sleep: deps.sleep, signal });
   return {
     pm, elapsed,
-    ask: (kind, system, user, maxTokens, timeoutMs) => complete({ model: models[kind], system, user, maxTokens, timeoutMs: timeoutMs ?? (kind === "write" ? 110000 : 40000), signal })
+    ask: async (kind, system, user, maxTokens, timeoutMs) => {
+      /* try the model names in turn; one that the service does not know is skipped */
+      let last: unknown = null;
+      for (const model of models[kind]) {
+        if (dead.has(model)) continue;
+        try { return await complete({ model, system, user, maxTokens, timeoutMs: timeoutMs ?? (kind === "write" ? 110000 : 40000), signal }); }
+        catch (e) { if (e instanceof LlmError && e.code === "ai_model") { last = e; dead.add(model); continue; } throw e; }
+      }
+      throw last || new LlmError("The AI model name is not available. The administrator can change it in the secrets AI_MODEL_WRITE and AI_MODEL_FAST.", 503, "ai_model");
+    }
   };
 }
 

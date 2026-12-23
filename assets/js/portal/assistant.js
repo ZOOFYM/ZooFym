@@ -274,7 +274,7 @@
   }
 
   /* ---------- talking to the function ---------- */
-  const FATAL = new Set(["signin", "staff_only", "limit", "not_configured", "not_installed", "ai_key", "ai_billing", "ai_model", "too_big", "bad_action"]);
+  const FATAL = new Set(["signin", "staff_only", "limit", "not_configured", "not_installed", "ai_key", "ai_billing", "ai_quota", "ai_model", "too_big", "bad_action"]);
   const aborted = (e) => e && (e.name === "AbortError" || e.code === "aborted");
   async function call(api, action, body, signal) {
     const out = await api.aiCall(action, body, { signal });
@@ -651,7 +651,7 @@
           h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-sm", onclick: () => loadStatus(api) }, "Check again"))));
       } else if (st && !st.configured) {
         banner.append(h("div", { class: "ai-warn", role: "alert" }, h("strong", null, "The AI part is not switched on yet. "),
-          isAdmin ? h("span", null, "To switch it on: create an API key at console.anthropic.com (add a payment method there), then in Supabase open Edge Functions, Secrets, and add a secret named ANTHROPIC_API_KEY with that key. Reload this page afterwards. Never paste the key into the website or into a chat.")
+          isAdmin ? h("span", null, "To switch it on: create a free API key in Google AI Studio (aistudio.google.com), then in Supabase open Edge Functions, Secrets, and add a secret named GEMINI_API_KEY with that key. (A Claude key also works: name the secret ANTHROPIC_API_KEY.) Reload this page afterwards. Never paste the key into the website or into a chat.")
             : "Please ask the site administrator to switch it on. Until then questions cannot be answered."));
       }
     }
@@ -665,6 +665,7 @@
         h("li", null, "After writing, a second pass compares each cited statement with the abstract it cites. Statements that may not be supported are highlighted for you."),
         h("li", null, "It reads titles and abstracts only, not full texts. Details that appear only in a paper's methods, tables or figures can be missed."),
         h("li", null, "Retracted papers, corrections and records without an abstract are left out."),
+        h("li", null, "Your question and the abstracts it finds are sent to an outside AI service to write the answer. Do not type unpublished results, patient data or anything confidential."),
         h("li", null, "It is a drafting aid. Read the key papers yourself, and follow your journal's rules on AI-assisted writing before you submit anything.")));
 
     page.append(h("div", { class: "ai-head" }, h("div", null, h("h1", null, "Research assistant"),

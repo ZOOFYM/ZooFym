@@ -485,11 +485,21 @@ dialog.modal::backdrop { background: #0b2545b3; }
 .hero2 h1 { color: #fff; margin-bottom: .3em; }
 .hero2 .hero-place { font: italic 400 1.4rem var(--serif); color: var(--gold); margin-bottom: 1.2rem; }
 .hero2 .hero-lead { font-size: 1.15rem; color: #cfd9ea; max-width: 46ch; margin-bottom: 1.8rem; }
-.scope-dark .scope-field { border-color: #e9eff7; box-shadow: 0 0 0 1px #ffffff40, 0 26px 50px -20px #000a; }
-.scope-dark figcaption { color: #b8c6dc; }
-.scope-dark .slides button { background: transparent; color: #fff; border-color: #ffffff59; border-bottom-color: var(--accent); }
-.scope-dark .slides button:hover { background: #ffffff1a; }
-.scope-dark .slides button[aria-pressed="true"] { background: #fff; color: var(--hema-deep); border-color: #fff; border-bottom-color: var(--accent); }
+
+.wordmark { margin: 0; width: 100%; max-width: 520px; justify-self: center; text-align: center; }
+.wordmark-art svg { display: block; width: 100%; height: auto; border-radius: 26px; box-shadow: 0 26px 50px -22px #000a; }
+.hero-art .ha-letter { cursor: pointer; transition: opacity .2s; }
+.hero-art.has-active .ha-letter:not(.on) { opacity: .28; }
+.hero-art .ha-subject { transition: opacity .2s; }
+.hero-art.has-active .ha-subject { opacity: .5; }
+.wordmark figcaption { color: #b8c6dc; font-size: .92rem; line-height: 1.5; margin: .9rem auto .8rem; min-height: 4.6em; max-width: 46ch; }
+.wordmark .slides { gap: .45rem; }
+.wordmark .slides button { background: transparent; color: #fff; border-color: #ffffff59; border-bottom-color: var(--accent); padding-inline: .7rem; }
+.wordmark .slides button b { font: 700 1rem var(--serif); margin-right: .15rem; color: var(--gold); }
+.wordmark .slides button:hover { background: #ffffff1a; }
+.wordmark .slides button[aria-pressed="true"] { background: #fff; color: var(--hema-deep); border-color: #fff; border-bottom-color: var(--accent); }
+.wordmark .slides button[aria-pressed="true"] b { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .hero-art .ha-letter, .hero-art .ha-subject { transition: none; } }
 
 .quick { position: relative; z-index: 2; margin-top: -3rem; }
 .quick-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; list-style: none; padding: 0; margin-block: 0; }
@@ -551,7 +561,7 @@ dialog.modal::backdrop { background: #0b2545b3; }
 @media (max-width: 980px) {
   .pbar-cta { margin-left: 0; }
   .hero2-grid, .band-grid { grid-template-columns: 1fr; }
-  .hero2 .scope { max-width: 320px; justify-self: start; }
+  .hero2 .wordmark { max-width: 520px; justify-self: stretch; }
 }
 @media (max-width: 1240px) {
   .quick-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }

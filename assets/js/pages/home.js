@@ -3,17 +3,28 @@
   Z.$("#hero-lead").textContent = C.lead;
   C.about.forEach((text) => Z.$("#about-text").append(h("p", null, text)));
 
-  /* ---------- the microscope field ---------- */
-  const field = Z.$("#field"), caption = Z.$("#caption"), bar = Z.$("#slides");
-  const show = (kind) => {
-    Z.clear(field).append(Z.specimen(kind));
-    caption.textContent = Z.specimenCaption(kind);
-    bar.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
+  /* ---------- the word Zoology, spelled by animals ---------- */
+  const HA = window.ZOO_HERO, art = Z.$("#wordmark"), caption = Z.$("#caption"), bar = Z.$("#slides");
+  const intro = "ZOOLOGY, spelled by the animals the department studies. Tap a letter to see what it stands for.";
+  const tpl = document.createElement("template");
+  tpl.innerHTML = HA.svg().trim();
+  const artSvg = tpl.content.firstElementChild;
+  Z.clear(art).append(artSvg);
+  let current = -1;
+  const pick = (i) => {
+    current = i === current ? -1 : i;
+    artSvg.classList.toggle("has-active", current >= 0);
+    artSvg.querySelectorAll(".ha-letter").forEach((g) => g.classList.toggle("on", Number(g.dataset.letter) === current));
+    bar.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.i) === current)));
+    const L = HA.letters[current];
+    caption.textContent = L ? L.ch + " is " + L.noun + ". " + L.note + ". Courses: " + L.courses + "." : intro;
   };
-  [["tissue", "Tissue", "eosin"], ["medusa", "Moon jelly", "alcian"], ["nerve", "Nerve", "green"]]
-    .forEach(([kind, label, accent]) =>
-      bar.append(h("button", { type: "button", "data-kind": kind, "data-accent": accent, onclick: () => show(kind) }, label)));
-  show("tissue");
+  const accents = ["green", "eosin", "alcian", "green", "eosin", "hema", "alcian"];
+  HA.letters.forEach((L, i) => {
+    bar.append(h("button", { type: "button", "data-i": i, "data-accent": accents[i], "aria-pressed": "false", onclick: () => pick(i) }, h("b", null, L.ch), " " + L.name));
+  });
+  artSvg.querySelectorAll(".ha-letter").forEach((g) => g.addEventListener("click", () => pick(Number(g.dataset.letter))));
+  caption.textContent = intro;
 
   /* ---------- quick links ---------- */
   const staffCount = C.people.reduce((n, g) => n + g.members.length, 0);
